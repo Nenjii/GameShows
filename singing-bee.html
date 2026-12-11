@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="The Singing Bee party game show, Christmas 2026. Three rounds like the TV show: Round 1 Easy (sing the missing last word), Round 2 Medium (2-3 words), Round 3 Hard (4-8 words). The real singer performs the stanza from a YouTube link or audio file, the music freezes at a cue point, and players continue the lyrics. Host setlist editor to add songs, mark the freeze point, and type the lyrics. Spinning category wheel, team scoreboard, synthesized singer fallback.">
+<title>The Singing Bee</title>
+<script src="shared/origin.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700;900&family=Permanent+Marker&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0d0221;--surface:#1a0a3a;--card:rgba(255,255,255,0.07);--card-border:rgba(255,255,255,0.12);
+  --fg:#f0e6ff;--fg-dim:#8b7eb0;--gold:#ffd700;--gold-dark:#b8960f;
+  --magenta:#ff2d7b;--cyan:#00e5ff;--green:#00ff88;--red:#ff4455;
+  --font-display:'Russo One',Impact,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,sans-serif;
+  --font-marker:'Permanent Marker',cursive;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1200px 700px at 50% -10%,rgba(123,47,247,.35),transparent 60%),
+    radial-gradient(900px 500px at 15% 110%,rgba(255,45,123,.18),transparent 60%),
+    radial-gradient(900px 500px at 85% 110%,rgba(0,229,255,.14),transparent 60%),
+    var(--bg);
+  color:var(--fg);font-family:var(--font-body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+#stage-lights{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.beam{position:absolute;top:-30%;left:50%;width:46vmax;height:140vmax;transform-origin:top center;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);filter:blur(6px);mix-blend-mode:screen;opacity:0;animation:beamSweep 9s ease-in-out infinite}
+.beam.b1{background:linear-gradient(to bottom,rgba(255,45,123,.22),transparent 60%);transform:translateX(-50%) rotate(-24deg)}
+.beam.b2{background:linear-gradient(to bottom,rgba(255,215,0,.20),transparent 60%);animation-delay:1.6s;transform:translateX(-50%) rotate(-6deg)}
+.beam.b3{background:linear-gradient(to bottom,rgba(0,229,255,.20),transparent 60%);animation-delay:3.1s;transform:translateX(-50%) rotate(10deg)}
+.beam.b4{background:linear-gradient(to bottom,rgba(123,47,247,.22),transparent 60%);animation-delay:4.4s;transform:translateX(-50%) rotate(26deg)}
+@keyframes beamSweep{0%,100%{opacity:.15}50%{opacity:.5}}
+#particles{position:fixed;inset:0;z-index:0;pointer-events:none}
+#confetti-canvas{position:fixed;inset:0;z-index:200;pointer-events:none}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:1;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+.screen.active{display:flex}
+.screen.fade-in{animation:fadeIn .45s ease forwards}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.topbar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;justify-content:space-between;align-items:center;padding:12px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.topbar .left,.topbar .right{display:flex;gap:8px;pointer-events:auto}
+.icon-btn{background:var(--card);border:1px solid var(--card-border);border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1.2rem;color:var(--fg);transition:border-color .2s,transform .1s}
+.icon-btn:hover{border-color:var(--gold)}.icon-btn:active{transform:scale(.92)}
+
+.btn{border:none;cursor:pointer;font-family:var(--font-display);border-radius:50px;padding:14px 40px;font-size:1.1rem;transition:transform .12s,box-shadow .12s;letter-spacing:.5px;display:inline-flex;align-items:center;gap:8px;color:var(--fg)}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-gold{background:linear-gradient(180deg,#fff1a8,var(--gold),var(--gold-dark));color:#1a0a2e;box-shadow:0 4px 20px rgba(255,215,0,.35)}
+.btn-gold:hover:not(:disabled){box-shadow:0 6px 30px rgba(255,215,0,.55);transform:translateY(-2px)}
+.btn-green{background:var(--green);color:#0d0221;box-shadow:0 4px 15px rgba(0,255,136,.3)}
+.btn-red{background:var(--red);color:#fff;box-shadow:0 4px 15px rgba(255,68,85,.3)}
+.btn-cyan{background:var(--cyan);color:#06222b;box-shadow:0 4px 15px rgba(0,229,255,.3)}
+.btn-outline{background:transparent;border:2px solid var(--card-border)}
+.btn-outline:hover{border-color:var(--gold);color:var(--gold)}
+.btn-sm{padding:10px 22px;font-size:.85rem}.btn-lg{padding:18px 56px;font-size:1.4rem}
+
+/* WELCOME */
+#welcome .hero{text-align:center;position:relative;z-index:2;display:flex;flex-direction:column;align-items:center}
+.mic-icon{font-size:4.4rem;animation:bounce 2s ease-in-out infinite;display:inline-block;margin-bottom:10px;filter:drop-shadow(0 0 24px rgba(255,215,0,.5))}
+@keyframes bounce{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-14px) rotate(4deg)}}
+.game-title{font-family:var(--font-display);font-size:clamp(2.6rem,9vw,5.4rem);background:linear-gradient(180deg,#fff7cc,var(--gold),var(--gold-dark));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 30px rgba(255,215,0,.45));line-height:1.05}
+.game-subtitle{font-family:var(--font-marker);font-size:clamp(1rem,3vw,1.6rem);color:var(--magenta);margin-top:8px}
+.game-edition{color:var(--fg-dim);font-size:.95rem;margin-top:12px;letter-spacing:2px;text-transform:uppercase}
+.marquee{position:relative;padding:28px 34px;border-radius:26px;background:rgba(13,2,33,.35);border:2px solid rgba(255,215,0,.25);box-shadow:0 0 60px rgba(123,47,247,.25) inset}
+.marquee::after{content:"";position:absolute;inset:0;border-radius:26px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,var(--gold) 0 7px,transparent 7px 20px) top/100% 4px no-repeat,repeating-linear-gradient(90deg,var(--gold) 0 7px,transparent 7px 20px) bottom/100% 4px no-repeat,repeating-linear-gradient(0deg,var(--gold) 0 7px,transparent 7px 20px) left/4px 100% no-repeat,repeating-linear-gradient(0deg,var(--gold) 0 7px,transparent 7px 20px) right/4px 100% no-repeat;opacity:.55;animation:bulbBlink 1s steps(1) infinite}
+@keyframes bulbBlink{0%{opacity:.25}50%{opacity:.75}100%{opacity:.25}}
+.welcome-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:32px}
+.welcome-hint{margin-top:16px;color:var(--fg-dim);font-size:.85rem;max-width:560px;line-height:1.5}
+.welcome-hint b{color:var(--fg)}
+.round-strip{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}
+.round-strip span{font-size:.78rem;padding:6px 14px;border-radius:50px;border:1px solid var(--card-border);background:var(--card)}
+
+/* SETUP */
+#setup .setup-box{background:var(--surface);border:1px solid var(--card-border);border-radius:20px;padding:32px;width:100%;max-width:500px;position:relative;z-index:2}
+#setup h2{font-family:var(--font-display);font-size:1.6rem;text-align:center;margin-bottom:20px;color:var(--gold)}
+.input-row{display:flex;gap:10px;margin-bottom:16px}
+.input-row input{flex:1;padding:12px 16px;border-radius:12px;border:2px solid var(--card-border);background:rgba(255,255,255,.05);color:var(--fg);font-family:var(--font-body);font-size:1rem;outline:none}
+.input-row input:focus{border-color:var(--gold)}.input-row input::placeholder{color:var(--fg-dim)}
+.team-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;max-height:240px;overflow-y:auto}
+.team-chip{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.05);font-weight:600}
+.team-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.team-chip .remove{margin-left:auto;cursor:pointer;opacity:.5;font-size:1.2rem;background:none;border:none;color:inherit}.team-chip .remove:hover{opacity:1;color:var(--red)}
+.setup-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.setup-note{color:var(--fg-dim);font-size:.8rem;text-align:center;margin-top:12px}
+
+/* ROUND INTRO */
+#round-intro{background:rgba(13,2,33,.9);z-index:10}
+.ri{text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ri.pop{animation:riZoom .8s cubic-bezier(.2,1.5,.4,1)}
+@keyframes riZoom{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+.ri-kicker{font-family:var(--font-display);letter-spacing:6px;color:var(--fg-dim);font-size:clamp(1rem,3vw,1.4rem)}
+.ri-title{font-family:var(--font-display);font-size:clamp(3.4rem,15vw,8.5rem);line-height:1;color:var(--rc,var(--gold));text-shadow:0 0 40px var(--rc,var(--gold)),0 0 90px var(--rc,var(--gold))}
+.ri-desc{font-size:clamp(1rem,3vw,1.5rem);max-width:640px}
+.ri-desc b{color:var(--rc,var(--gold))}
+.ri-pts{font-family:var(--font-display);padding:8px 22px;border-radius:50px;border:2px solid var(--rc,var(--gold));color:var(--rc,var(--gold));margin-bottom:14px}
+
+/* GAME BOARD */
+#gameboard{flex-direction:row;gap:24px;padding-top:64px;padding-bottom:24px}
+.scoreboard{width:260px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:100%}
+.sb-title{font-family:var(--font-display);font-size:.8rem;color:var(--fg-dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+.score-card{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;background:var(--card);border:2px solid transparent;transition:all .3s}
+.score-card.current{border-color:var(--gold);box-shadow:0 0 20px rgba(255,215,0,.2)}
+.score-card .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.score-card .name{flex:1;font-weight:600;font-size:.95rem}
+.score-card .pts{font-family:var(--font-display);font-size:1.1rem;color:var(--gold)}
+.game-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px}
+.round-badge{font-family:var(--font-display);font-size:1.05rem;letter-spacing:3px;text-transform:uppercase;padding:8px 20px;border-radius:50px;border:2px solid currentColor}
+.turn-meta{color:var(--fg-dim);font-size:.9rem}
+.turn-label{font-size:1.1rem;color:var(--fg-dim)}
+.turn-team{font-family:var(--font-display);font-size:2.2rem;margin-top:-6px}
+.btn-spin{font-size:1.5rem;padding:24px 64px;margin-top:6px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 4px 20px rgba(255,215,0,.35)}50%{box-shadow:0 4px 40px rgba(255,215,0,.7)}}
+.game-footer{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;justify-content:center}
+
+/* WHEEL */
+#wheel-screen{background:rgba(13,2,33,.92);z-index:10}
+.wheel-title{font-family:var(--font-display);font-size:clamp(1.2rem,4vw,1.8rem);color:var(--gold);margin-bottom:12px;text-align:center}
+.wheel-wrap{position:relative;display:inline-block}
+.wheel-pointer{position:absolute;top:-18px;left:50%;transform:translateX(-50%);z-index:3;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid var(--gold);filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+#wheel-canvas{display:block;border-radius:50%;box-shadow:0 0 50px rgba(255,215,0,.22)}
+.wheel-result{margin-top:20px;font-family:var(--font-display);font-size:clamp(1.5rem,5vw,2.5rem);opacity:0;transition:opacity .4s}
+.wheel-result.show{opacity:1}
+.wheel-actions{margin-top:16px;display:flex;gap:10px;opacity:0;transition:opacity .4s}.wheel-actions.show{opacity:1}
+
+/* CHALLENGE */
+#challenge{z-index:10;background:rgba(13,2,33,.55);gap:10px;justify-content:flex-start;padding-top:62px;overflow-y:auto}
+.ch-badges{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.badge{padding:7px 18px;border-radius:50px;font-family:var(--font-display);font-size:.8rem;letter-spacing:1px;border:2px solid var(--fg-dim)}
+.badge-pts{background:var(--gold);color:#1a0a2e;border-color:var(--gold)}
+.stage{position:relative;flex-shrink:0;width:100%;max-width:760px;height:160px;border-radius:20px 20px 0 0;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,rgba(255,215,0,.12),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.25));border:1px solid var(--card-border);border-bottom:none;transition:box-shadow .2s}
+.stage-floor{position:absolute;left:0;right:0;bottom:0;height:44px;background:linear-gradient(180deg,rgba(0,229,255,.10),rgba(123,47,247,.18));border-top:2px solid rgba(255,215,0,.25)}
+.spotlight{position:absolute;top:-10%;width:40%;height:120%;mix-blend-mode:screen;pointer-events:none;background:radial-gradient(60% 100% at 50% 0%,rgba(255,255,255,.18),transparent 70%)}
+.spotlight.l{left:5%;animation:spotL 6s ease-in-out infinite}.spotlight.r{right:5%;animation:spotR 6s ease-in-out infinite}
+@keyframes spotL{0%,100%{transform:translateX(-10%) rotate(-4deg);opacity:.5}50%{transform:translateX(20%) rotate(6deg);opacity:.9}}
+@keyframes spotR{0%,100%{transform:translateX(10%) rotate(4deg);opacity:.5}50%{transform:translateX(-20%) rotate(-6deg);opacity:.9}}
+.singers{position:absolute;inset:0;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:clamp(18px,7vw,64px)}
+.singer{position:relative;width:clamp(44px,12vw,68px);transform-origin:bottom center;animation:sway 1.1s ease-in-out infinite}
+.singer .head{width:62%;aspect-ratio:1;border-radius:50%;margin:0 auto;position:relative;background:radial-gradient(circle at 35% 30%,#ffe3c4,#e0a878);border:2px solid rgba(0,0,0,.2)}
+.singer .mouth{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);width:34%;height:20%;background:#5a1020;border-radius:0 0 40% 40%;animation:sing .34s ease-in-out infinite}
+.singer .body{width:100%;height:clamp(50px,13vw,78px);margin-top:-6px;border-radius:40% 40% 18% 18%/60% 60% 14% 14%;background:linear-gradient(180deg,var(--c,var(--magenta)),rgba(0,0,0,.35));border:2px solid rgba(255,255,255,.15);box-shadow:0 0 18px var(--c,var(--magenta))}
+.singer .mic{position:absolute;right:6%;top:28%;width:8px;height:30%;background:#333;border-radius:4px}
+.singer .mic::before{content:"";position:absolute;top:-7px;left:-3px;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle,#888,#222)}
+.singer.s2{animation-delay:.18s}.singer.s2 .body{--c:var(--cyan)}.singer.s2 .mouth{animation-delay:.1s}
+.singer.s3{animation-delay:.36s}.singer.s3 .body{--c:var(--gold)}.singer.s3 .mouth{animation-delay:.2s}
+@keyframes sway{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-4px)}}
+@keyframes sing{0%,100%{height:8%}50%{height:26%}}
+.stage.frozen .singer,.stage.idle .singer{animation-play-state:paused}
+.stage.frozen .singer .mouth,.stage.idle .singer .mouth{animation-play-state:paused;height:8%}
+.stage.frozen .spotlight{animation-play-state:paused}
+.stage.frozen{box-shadow:0 0 0 2px var(--red) inset,0 0 50px rgba(255,68,85,.35)}
+.eq{position:absolute;left:0;right:0;bottom:0;height:44px;display:flex;align-items:flex-end;justify-content:center;gap:4px;z-index:1;padding:0 10px 4px}
+.eq span{width:clamp(4px,1.4vw,9px);height:20%;background:linear-gradient(180deg,var(--gold),var(--magenta));border-radius:3px 3px 0 0;animation:eqBar .5s ease-in-out infinite;opacity:.8}
+.stage.frozen .eq span,.stage.idle .eq span{animation-play-state:paused}
+@keyframes eqBar{0%,100%{height:15%}50%{height:90%}}
+/* real video on stage */
+.media-wrap{display:none;position:relative;z-index:3;width:min(100%,480px,calc((100vh - 470px)*1.78));min-width:min(100%,356px);aspect-ratio:16/9;margin:12px auto;border-radius:12px;overflow:hidden;background:#000;border:3px solid rgba(255,215,0,.35);transition:border-color .15s,box-shadow .15s}
+.media-frame{position:absolute;inset:0}
+.media-frame iframe,.media-frame video{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.stage.video{height:auto;padding:0 12px}
+.stage.video .singers,.stage.video .eq,.stage.video .stage-floor{display:none}
+.stage.video .media-wrap{display:block}
+.stage.video.frozen{box-shadow:none}
+.stage.video.frozen .media-wrap{border-color:var(--red);box-shadow:0 0 40px rgba(255,68,85,.55)}
+
+.song-plate{width:100%;max-width:760px;flex-shrink:0;background:linear-gradient(90deg,rgba(255,45,123,.22),rgba(123,47,247,.22));border:1px solid var(--card-border);border-top:2px solid var(--gold);border-radius:0 0 14px 14px;padding:10px 20px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;justify-content:center;text-align:center}
+.song-title{font-family:var(--font-display);font-size:clamp(1.1rem,3.6vw,1.6rem);color:var(--gold)}
+.song-artist{font-size:1rem}
+.song-year{padding:2px 12px;border-radius:20px;background:rgba(255,255,255,.1);font-size:.8rem;color:var(--fg-dim);font-weight:600}
+.song-year:empty{display:none}
+.lyric-wrap{position:relative;flex-shrink:0;width:100%;max-width:820px;padding:28px 18px 16px;background:var(--card);border:1px solid var(--card-border);border-radius:16px;min-height:100px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px}
+.ball{position:absolute;top:8px;left:0;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--gold));box-shadow:0 0 14px var(--gold);transition:left .15s cubic-bezier(.5,-0.4,.5,1.4),top .15s ease;opacity:0}  /* .15s = BALL_TRAVEL */
+.ball.show{opacity:1}
+.word{font-family:var(--font-marker);font-size:clamp(1.2rem,4.2vw,2rem);color:var(--fg-dim);transition:color .12s,transform .12s,text-shadow .12s;line-height:1.15;letter-spacing:.5px}
+.word.sung{color:var(--fg)}
+.word.active{color:var(--gold);transform:translateY(-4px) scale(1.12);text-shadow:0 0 18px rgba(255,215,0,.7)}
+.word.blank{color:transparent;position:relative;border-bottom:4px solid var(--gold);border-radius:2px;min-width:1.4em}
+.word.blank::after{content:"?";color:var(--gold);opacity:.55;position:absolute;left:50%;transform:translateX(-50%)}
+.word.blank.reveal{color:var(--green);border-bottom-color:var(--green);text-shadow:0 0 22px rgba(0,255,136,.7);transform:scale(1.08)}
+.word.blank.reveal::after{content:""}
+.word.blank.reveal{padding:0 .12em}
+.word.blank.reveal.active{color:#fff;transform:translateY(-4px) scale(1.05);text-shadow:0 0 22px rgba(0,255,136,.9)}
+/* live-freeze (audio-folder songs): blanks show how many words to sing */
+.word.blank.opt{border-bottom-style:dashed;opacity:.5}
+/* lyric songs: one row per line of the song, from where the music starts down to the blank.
+   .iw = the lines sung first (⚙ Lines the singer sings first), a little smaller than the game's words */
+.lyric-wrap.rows{flex-direction:column;flex-wrap:nowrap;gap:8px;padding-top:24px}
+.lrow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px 10px;width:100%}
+.iw{font-family:var(--font-marker);font-size:clamp(1rem,3.3vw,1.55rem);color:var(--fg-dim);transition:color .12s,transform .12s,text-shadow .12s;line-height:1.15;letter-spacing:.5px}
+.iw.sung{color:var(--fg);opacity:.75}
+.iw.active{color:var(--gold);opacity:1;transform:translateY(-4px) scale(1.12);text-shadow:0 0 18px rgba(255,215,0,.7)}
+/* short screens: a smaller stage so 4–5 lines of lyrics and the host's buttons still fit */
+@media(max-height:860px){
+  #challenge.many-lines .stage:not(.video){height:112px}
+  #challenge.many-lines .stage:not(.video) .singers{transform:scale(.72);transform-origin:50% 100%}
+  #challenge.many-lines .lyric-wrap.rows{gap:4px;padding:22px 18px 10px}
+  #challenge.many-lines .iw{font-size:clamp(.95rem,3vw,1.35rem)}
+  #challenge.many-lines .word{font-size:clamp(1.15rem,3.8vw,1.75rem)}
+}
+.word.blank.live{min-width:2.6em;display:inline-block;height:1.2em}
+.word.blank.live::after{top:0}
+.word.blank.live.reveal::after{content:"♪";color:var(--green);opacity:1}
+.live-label{width:100%;text-align:center;font-family:var(--font-display);letter-spacing:3px;font-size:clamp(.85rem,2.4vw,1.05rem);color:var(--rc,var(--gold));margin-bottom:6px}
+.live-notes{display:flex;gap:18px;font-size:clamp(1.6rem,5vw,2.4rem);color:var(--gold)}
+.live-notes span{display:inline-block;animation:noteBob 1.2s ease-in-out infinite;text-shadow:0 0 18px rgba(255,215,0,.6)}
+.live-notes span:nth-child(2){animation-delay:.2s}.live-notes span:nth-child(3){animation-delay:.4s}.live-notes span:nth-child(4){animation-delay:.6s}.live-notes span:nth-child(5){animation-delay:.8s}
+.live-notes.paused span{animation-play-state:paused;opacity:.35}
+@keyframes noteBob{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-12px) rotate(8deg)}}
+.btn-freeze{background:radial-gradient(circle at 50% 35%,#ff7a85,var(--red) 60%,#a3121f);color:#fff;font-size:1.4rem;padding:18px 54px;box-shadow:0 0 0 4px rgba(255,68,85,.25),0 6px 30px rgba(255,68,85,.5);animation:freezePulse 1.4s ease-in-out infinite}
+@keyframes freezePulse{0%,100%{box-shadow:0 0 0 4px rgba(255,68,85,.25),0 6px 30px rgba(255,68,85,.45)}50%{box-shadow:0 0 0 8px rgba(255,68,85,.15),0 6px 44px rgba(255,68,85,.75)}}
+.host-hint{font-size:.78rem;color:var(--fg-dim);text-align:center;margin-top:-6px}
+.host-hint kbd{font-family:var(--font-display);font-size:.7rem;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.12);color:var(--fg)}
+.song-cover{width:46px;height:46px;border-radius:6px;object-fit:cover;align-self:center;box-shadow:0 4px 14px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.15)}
+.song-cover[hidden]{display:none}
+.song-time{font-size:.78rem;color:var(--fg-dim);font-variant-numeric:tabular-nums}
+.song-time:empty{display:none}
+.artist-list{display:flex;flex-direction:column;gap:6px;padding:2px 0 12px;max-height:200px;overflow-y:auto;border-bottom:1px solid var(--card-border)}
+.artist-list:empty{display:none}
+.artist-list.off{opacity:.4;pointer-events:none}
+.artist-opt{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05);cursor:pointer;font-weight:600;font-size:.92rem}
+.artist-opt small{margin-left:auto;color:var(--fg-dim);font-weight:400}
+.artist-opt input{accent-color:var(--gold);width:18px;height:18px;cursor:pointer}
+.lib-note{font-size:.8rem;color:var(--fg-dim);padding:8px 0 4px;line-height:1.45}
+.lib-note.bad{color:#ffb3bd}
+.ch-status{font-family:var(--font-display);font-size:clamp(1rem,3.4vw,1.5rem);letter-spacing:1px;text-align:center;min-height:1.6em}
+.ch-status.listen{color:var(--cyan)}
+.ch-status.freeze{color:var(--red);animation:freezeFlash .7s ease-in-out infinite}
+.ch-status.win{color:var(--green)}
+@keyframes freezeFlash{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.6;transform:scale(1.06)}}
+.timer-bar{width:100%;max-width:420px;height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;flex-shrink:0}
+.timer-fill{height:100%;background:var(--cyan);border-radius:4px;transition:width .25s linear}.timer-fill.warn{background:var(--red)}
+.ch-controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px;padding-bottom:12px}
+.steal-pick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;margin-top:-4px;padding-bottom:10px}
+.steal-pick[hidden]{display:none}
+.steal-q{font-family:var(--font-display);color:var(--gold);letter-spacing:1px;font-size:.9rem}
+
+/* RESULTS */
+#results{z-index:10;gap:16px}
+#results h1{font-family:var(--font-display);font-size:clamp(1.8rem,6vw,3rem);color:var(--gold);text-align:center}
+.podium{display:flex;flex-direction:column;gap:12px;width:100%;max-width:500px}
+.podium-card{display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:16px;background:var(--card);border:2px solid transparent}
+.podium-card.winner{border-color:var(--gold);background:linear-gradient(135deg,rgba(255,215,0,.12),rgba(255,215,0,.03));box-shadow:0 0 30px rgba(255,215,0,.15)}
+.rank{font-family:var(--font-display);font-size:1.6rem;width:40px;text-align:center}.podium-card.winner .rank{color:var(--gold)}
+.podium-name{flex:1;font-weight:700;font-size:1.1rem}.podium-score{font-family:var(--font-display);font-size:1.3rem;color:var(--gold)}
+
+/* SETLIST */
+#setlist{z-index:20;background:rgba(13,2,33,.97);justify-content:flex-start;padding-top:66px;overflow-y:auto}
+#setlist-root{width:100%}
+
+/* SETTINGS */
+.settings-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:150;display:none;align-items:center;justify-content:center;padding:16px}
+.settings-overlay.active{display:flex}
+.settings-box{background:var(--surface);border:1px solid var(--card-border);border-radius:20px;padding:26px;width:100%;max-width:440px;max-height:90vh;overflow-y:auto}
+.settings-box h3{font-family:var(--font-display);color:var(--gold);margin-bottom:12px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--card-border);gap:12px}
+.setting-row:last-of-type{border-bottom:none}
+.sync-ctl{display:flex;align-items:center;gap:8px;flex-shrink:0}.sync-ctl span{min-width:7.5em;text-align:center;font-size:.85rem}
+/* 🔎 Check the stops */
+.chk-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:155;display:flex;align-items:center;justify-content:center;padding:14px}
+.chk-overlay[hidden]{display:none}
+.chk-box{position:relative;background:var(--surface);border:1px solid var(--card-border);border-radius:20px;width:100%;max-width:1180px;height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden}
+.chk-head{display:flex;gap:16px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--card-border)}
+.chk-head h3{font-family:var(--font-display);color:var(--gold);white-space:nowrap}
+.chk-head p{flex:1;font-size:.8rem;color:var(--fg-dim);line-height:1.45}.chk-head p b{color:var(--fg)}
+.chk-main{flex:1;display:grid;grid-template-columns:290px 1fr;min-height:0}
+.chk-side{display:flex;flex-direction:column;border-right:1px solid var(--card-border);min-height:0}
+.chk-find{margin:12px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--card-border);background:rgba(0,0,0,.25);color:var(--fg);font:inherit;font-size:.88rem;outline:none}
+.chk-find:focus{border-color:var(--gold)}
+.chk-songs{flex:1;overflow-y:auto;padding:0 8px 12px}
+.chk-cat{font-family:var(--font-display);font-size:.72rem;letter-spacing:1.5px;color:var(--gold);padding:10px 8px 4px;text-transform:uppercase}
+.chk-song{display:grid;grid-template-columns:1fr auto;gap:0 8px;width:100%;text-align:left;background:none;border:0;border-radius:9px;padding:7px 9px;color:var(--fg);font:inherit;cursor:pointer}
+.chk-song:hover{background:rgba(255,255,255,.06)}.chk-song.on{background:rgba(255,215,0,.14)}
+.chk-st{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk-sa{grid-column:1;font-size:.72rem;color:var(--fg-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk-cnt{grid-column:2;grid-row:1/3;align-self:center;font-size:.72rem;display:flex;gap:5px}
+.chk-cnt i{font-style:normal}.chk-cnt .g{color:var(--green)}.chk-cnt .b{color:var(--red)}
+.chk-detail{display:flex;flex-direction:column;min-height:0;min-width:0}
+.chk-empty{margin:auto;max-width:460px;text-align:center;color:var(--fg-dim);line-height:1.6;padding:20px}
+.chk-song-h{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px 8px}
+.chk-song-h>div{flex:1;min-width:200px}.chk-song-h b{font-size:1.05rem}.chk-song-h span{color:var(--fg-dim);font-size:.85rem}
+.chk-off{font-size:.8rem;display:flex;gap:6px;align-items:center;cursor:pointer}
+.chk-tabs{display:flex;gap:6px;padding:4px 18px 8px;flex-wrap:wrap;align-items:center}
+.chk-tab{border:1.5px solid var(--card-border);background:none;color:var(--fg);border-radius:50px;padding:6px 14px;font:inherit;font-size:.8rem;cursor:pointer}
+.chk-tab.on{border-color:var(--rc);color:var(--rc);background:rgba(255,255,255,.05)}
+.chk-tab i{font-style:normal;color:var(--fg-dim);font-size:.72rem}
+.chk-link{background:none;border:0;color:var(--cyan);font:inherit;font-size:.78rem;cursor:pointer;text-decoration:underline;padding:0}
+.chk-note{font-size:.8rem;color:var(--fg-dim);padding:0 18px 8px;line-height:1.5}.chk-note.bad{color:#ffb3bd}
+.chk-note kbd,.chk-keys kbd{font-family:var(--font-display);font-size:.68rem;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.12);color:var(--fg)}
+.chk-keys{font-size:.72rem;color:var(--fg-dim);padding:8px 18px;border-top:1px solid var(--card-border)}
+.chk-rows{flex:1;overflow-y:auto;padding:0 12px 12px;position:relative}
+.chk-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:8px 8px;border-radius:12px;border:1.5px solid transparent;cursor:pointer}
+.chk-row:hover{background:rgba(255,255,255,.04)}
+.chk-row.cur{border-color:rgba(255,215,0,.45);background:rgba(255,215,0,.06)}
+.chk-row.good{box-shadow:inset 4px 0 0 var(--green)}.chk-row.bad{box-shadow:inset 4px 0 0 var(--red);opacity:.6}
+.chk-play,.chk-mk{display:flex;gap:5px}
+.chk-b{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--card-border);background:rgba(255,255,255,.05);color:var(--fg);cursor:pointer;font-size:.85rem;display:flex;align-items:center;justify-content:center}
+.chk-b:hover{border-color:var(--gold)}.chk-b.playing{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,229,255,.25)}
+.chk-b.g.on{background:var(--green);border-color:var(--green);color:#0d0221}.chk-b.b.on{background:var(--red);border-color:var(--red);color:#fff}
+.chk-words{font-size:.92rem;line-height:1.7}
+.cw{padding:1px 2px;border-radius:4px;cursor:text}.cw:hover{background:rgba(255,255,255,.12)}
+.cw.ans{color:var(--gold);font-weight:700;border-bottom:2px dashed rgba(255,215,0,.5)}
+.cw.now{background:var(--cyan);color:#06222b}
+.chk-cut{font-size:.85rem;margin:0 2px}
+.chk-meta{font-size:.72rem;color:var(--fg-dim);white-space:nowrap}
+.chk-fix{position:absolute;z-index:3;width:260px;background:var(--surface);border:1px solid rgba(255,255,255,.25);border-radius:10px;box-shadow:0 14px 34px rgba(0,0,0,.6);padding:10px;display:flex;flex-direction:column;gap:7px;cursor:default}
+.chk-fix-h{font-size:.74rem;color:var(--fg-dim)}
+.chk-fix input{padding:8px 10px;border-radius:8px;border:1.5px solid var(--card-border);background:rgba(0,0,0,.3);color:var(--fg);font:inherit;font-size:.95rem;outline:none}
+.chk-fix input:focus{border-color:var(--gold)}
+.chk-fix-btns{display:flex;gap:6px}.chk-fix-btns .btn{padding:7px 14px;font-size:.76rem}
+.chk-media{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+@media (max-width:760px){.chk-main{grid-template-columns:1fr;grid-template-rows:36% 1fr}.chk-side{border-right:0;border-bottom:1px solid var(--card-border)}.chk-head p{display:none}.chk-row{grid-template-columns:auto 1fr auto}.chk-meta{display:none}}
+.setting-label{font-size:.95rem}.setting-sub{font-size:.75rem;color:var(--fg-dim);margin-top:2px}
+.toggle{width:48px;height:26px;border-radius:13px;background:rgba(255,255,255,.15);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;border:none}
+.toggle.on{background:var(--green)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle.on::after{transform:translateX(22px)}
+select.setting-select{padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.1);border:1px solid var(--card-border);color:var(--fg);font-family:var(--font-body)}
+select.setting-select option{background:#1a0a3a}
+
+.toast{position:fixed;top:66px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:170;max-width:min(92vw,640px);background:#2a0f1a;border:1px solid rgba(255,68,85,.5);color:#ffd0d6;padding:10px 18px;border-radius:12px;font-size:.88rem;line-height:1.4;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.float-score{position:fixed;z-index:160;font-family:var(--font-display);font-size:2.4rem;pointer-events:none;animation:floatUp 1.3s ease-out forwards;text-shadow:0 0 20px currentColor}
+@keyframes floatUp{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-180%) scale(1.4)}}
+
+@media(max-width:768px){
+  #gameboard{flex-direction:column;padding-top:64px}
+  .scoreboard{width:100%;flex-direction:row;gap:6px;max-height:none;overflow-x:auto;padding-bottom:8px}
+  .sb-title{display:none}
+  .score-card{padding:8px 12px;font-size:.85rem;min-width:120px;flex-shrink:0}
+  .btn-spin{font-size:1.2rem;padding:18px 40px}
+  .stage{height:130px}
+  .ch-controls .btn{padding:10px 18px;font-size:.88rem}
+}
+</style>
+</head>
+<body>
+
+<div id="stage-lights"><div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div><div class="beam b4"></div></div>
+<canvas id="particles"></canvas>
+<canvas id="confetti-canvas"></canvas>
+<div class="toast" id="toast"></div>
+
+<div class="topbar">
+  <div class="left"><button class="icon-btn" onclick="goHome()" title="Back to the dashboard" aria-label="Back to the dashboard">🏠</button></div>
+  <div class="right">
+    <button class="icon-btn" onclick="openSettings()" title="Songs &amp; settings" aria-label="Songs and settings">⚙</button>
+    <button class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Toggle sound effects" aria-label="Toggle sound effects">🔊</button>
+  </div>
+</div>
+
+<!-- WELCOME -->
+<div class="screen active" id="welcome">
+  <div class="hero">
+    <div class="marquee">
+      <span class="mic-icon">🎤</span>
+      <h1 class="game-title">THE SINGING BEE</h1>
+      <p class="game-subtitle">The singer stops — you keep singing!</p>
+      <p class="game-edition">Christmas Party Edition &bull; 2026</p>
+    </div>
+    <div class="round-strip">
+      <span>🟢 Round 1 · Easy · 1 word</span><span>🟡 Round 2 · Medium · 2–3 words</span><span>🔴 Round 3 · Hard · 4–8 words</span><span id="strip-final">🏆 Final · 5–12 words</span>
+    </div>
+    <div class="welcome-actions">
+      <button class="btn btn-gold btn-lg" onclick="goSetup()">START GAME</button>
+      <button class="btn btn-outline" onclick="openSettings()">⚙ Songs &amp; Settings</button>
+      <button class="btn btn-outline" onclick="openSetlist()">🎛 Setlist</button>
+    </div>
+    <p class="welcome-hint" id="setlist-summary"></p>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div class="screen" id="setup">
+  <div class="setup-box">
+    <h2>🎄 Set Up Teams</h2>
+    <div class="input-row">
+      <input type="text" id="team-input" placeholder="Enter team name..." maxlength="20" onkeydown="if(event.key==='Enter')addTeam()">
+      <button class="btn btn-gold btn-sm" onclick="addTeam()">Add</button>
+    </div>
+    <div class="team-list" id="team-list"></div>
+    <div class="setup-actions">
+      <button class="btn btn-outline btn-sm" onclick="goWelcome()">Back</button>
+      <button class="btn btn-gold" id="start-btn" onclick="startGame()" disabled>Start Game</button>
+    </div>
+    <p class="setup-note">Add 2–8 teams to begin</p>
+  </div>
+</div>
+
+<!-- ROUND INTRO -->
+<div class="screen" id="round-intro">
+  <div class="ri" id="ri">
+    <div class="ri-kicker" id="ri-kicker">ROUND 1</div>
+    <div class="ri-title" id="ri-title">EASY</div>
+    <div class="ri-desc" id="ri-desc"></div>
+    <div class="ri-pts" id="ri-pts"></div>
+    <button class="btn btn-gold btn-lg" onclick="startRoundPlay()">LET'S GO! 🎤</button>
+  </div>
+</div>
+
+<!-- GAME BOARD -->
+<div class="screen" id="gameboard">
+  <div class="scoreboard" id="scoreboard"></div>
+  <div class="game-main">
+    <div class="round-badge" id="round-badge">ROUND 1 · EASY</div>
+    <div class="turn-meta" id="turn-meta"></div>
+    <p class="turn-label">It's your turn...</p>
+    <p class="turn-team" id="turn-team"></p>
+    <button class="btn btn-gold btn-spin" onclick="beginSpin()">🎡 SPIN THE WHEEL!</button>
+    <div class="game-footer">
+      <button class="btn btn-outline btn-sm" onclick="openSettings()">⚙ Settings</button>
+      <button class="btn btn-outline btn-sm" onclick="skipRound()">Skip to next round</button>
+      <button class="btn btn-outline btn-sm" onclick="endGame()">End Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- WHEEL -->
+<div class="screen" id="wheel-screen">
+  <h2 class="wheel-title" id="wheel-title">Spin for Category!</h2>
+  <div class="wheel-wrap"><div class="wheel-pointer"></div><canvas id="wheel-canvas" width="380" height="380"></canvas></div>
+  <div class="wheel-result" id="wheel-result"></div>
+  <div class="wheel-actions" id="wheel-actions"><button class="btn btn-gold" id="wheel-next" onclick="pickChallenge()">🎤 Start the Song!</button></div>
+</div>
+
+<!-- CHALLENGE -->
+<div class="screen" id="challenge">
+  <div class="ch-badges">
+    <span class="badge" id="ch-cat"></span>
+    <span class="badge" id="ch-round"></span>
+    <span class="badge badge-pts" id="ch-pts"></span>
+    <span class="badge" id="ch-steal" hidden></span>
+  </div>
+  <div class="stage idle" id="stage">
+    <div class="spotlight l"></div><div class="spotlight r"></div>
+    <div class="singers">
+      <div class="singer s1"><div class="head"><div class="mouth"></div></div><div class="body"></div><div class="mic"></div></div>
+      <div class="singer s2"><div class="head"><div class="mouth"></div></div><div class="body"></div><div class="mic"></div></div>
+      <div class="singer s3"><div class="head"><div class="mouth"></div></div><div class="body"></div><div class="mic"></div></div>
+    </div>
+    <div class="stage-floor"></div>
+    <div class="eq" id="eq"></div>
+    <div class="media-wrap"><div class="media-frame" id="media-frame"></div></div>
+  </div>
+  <div class="song-plate">
+    <img class="song-cover" id="ch-cover" alt="" hidden onerror="this.hidden=true">
+    <span class="song-title" id="ch-title"></span>
+    <span class="song-artist" id="ch-artist"></span>
+    <span class="song-year" id="ch-year"></span>
+    <span class="song-time" id="ch-time"></span>
+  </div>
+  <div class="lyric-wrap" id="lyric-wrap"><div class="ball" id="ball"></div></div>
+  <div class="ch-status" id="ch-status"></div>
+  <div class="timer-bar" id="timer-bar" style="display:none"><div class="timer-fill" id="timer-fill"></div></div>
+  <div class="ch-controls">
+    <button class="btn btn-outline btn-sm" id="btn-back" style="display:none" onclick="Live.seekBy(-10)" title="Back 10 seconds (←)">⏪ 10s</button>
+    <button class="btn btn-freeze" id="btn-freeze" style="display:none" onclick="Live.freeze()" title="Stop the singer here (F or Space)">✋ FREEZE!</button>
+    <button class="btn btn-outline btn-sm" id="btn-fwd" style="display:none" onclick="Live.seekBy(10)" title="Skip ahead 10 seconds (→)">10s ⏩</button>
+    <button class="btn btn-outline btn-sm" id="btn-jump" style="display:none" onclick="Live.jump()" title="Jump to another part of the song (J)">🎲 Other part</button>
+    <button class="btn btn-cyan btn-sm" id="btn-replay" onclick="replaySong()">🔁 Replay</button>
+    <button class="btn btn-outline btn-sm" id="btn-resume" style="display:none" onclick="Live.resume()" title="Froze at the wrong spot? Keep the song going">▶ Resume</button>
+    <button class="btn btn-gold" id="btn-reveal" style="display:none" onclick="revealAnswer()">🎵 Reveal Lyrics</button>
+    <button class="btn btn-outline btn-sm" id="btn-steal" style="display:none" onclick="startSteal()" title="Another team sings it too, for half the points (T)">🔁 Steal</button>
+    <button class="btn btn-outline btn-sm" id="btn-stop" style="display:none" onclick="stopMusic()" title="Stop the music (S)">⏹ Stop music</button>
+    <button class="btn btn-cyan btn-sm" id="btn-more" style="display:none" onclick="Live.more()" title="Keep the song playing (M)">▶ Play on</button>
+    <button class="btn btn-green" id="btn-correct" style="display:none" onclick="markCorrect()">✓ Correct!</button>
+    <button class="btn btn-cyan" id="btn-stolen" style="display:none" onclick="markStolen()" title="The stealing team got it (3)">✓ Stolen!</button>
+    <button class="btn btn-red" id="btn-wrong" style="display:none" onclick="markWrong()">✗ Wrong!</button>
+    <button class="btn btn-outline btn-sm" id="btn-skip" onclick="newSong()" title="Pick a different song — the team keeps its turn">🔀 New Song</button>
+    <button class="btn btn-outline btn-sm" id="btn-livemode" style="display:none" onclick="switchToLive()" title="Lyrics look wrong? Stop the singer yourself instead (L)">🎙 Stop it myself</button>
+  </div>
+  <div class="steal-pick" id="steal-pick" hidden></div>
+  <p class="host-hint" id="host-hint"></p>
+</div>
+
+<!-- RESULTS -->
+<div class="screen" id="results">
+  <h1>🏆 Final Scores 🏆</h1>
+  <div class="podium" id="podium"></div>
+  <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;justify-content:center">
+    <button class="btn btn-gold" onclick="startGame()">🔄 Play Again</button>
+    <button class="btn btn-outline" onclick="goWelcome()">Main Menu</button>
+  </div>
+</div>
+
+<!-- SETLIST EDITOR -->
+<div class="screen" id="setlist"><div id="setlist-root"></div></div>
+
+<!-- SETTINGS -->
+<div class="settings-overlay" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+  <div class="settings-box" role="dialog" aria-label="Game settings">
+    <h3>⚙ Songs &amp; Settings</h3>
+    <div class="setting-row"><div><div class="setting-label">Songs from the audio folder</div><div class="setting-sub">They play automatically. You press <b>FREEZE</b> (F or Space) when the singer finishes a line.</div></div><button class="toggle on" id="toggle-library" onclick="toggleLibrary()" aria-label="Use songs from the audio folder"></button></div>
+    <div class="lib-note" id="lib-note"></div>
+    <div class="artist-list" id="artist-list" onchange="onArtistToggle(event)"></div>
+    <div class="setting-row"><div><div class="setting-label">Use lyrics when a song has them</div><div class="setting-sub">Lyrics on screen with the bouncing ball, and the singer stops by itself. Off = you press FREEZE.</div></div><button class="toggle on" id="toggle-lyrics" onclick="toggleSetting('useLyrics','toggle-lyrics')" aria-label="Use lyrics when a song has them"></button></div>
+    <div class="setting-row"><div><div class="setting-label">✨ Chorus for every song</div><div class="setting-sub">Songs with lyrics always stop on a chorus line, and 🎛 Setlist songs without a stop point get theirs by themselves. Off = mostly the chorus, and you set setlist songs yourself.</div></div><button class="toggle on" id="toggle-chorus" onclick="setChorusAll(!game.chorusAll)" aria-label="Chorus for every song"></button></div>
+    <div class="setting-row"><div><div class="setting-label">Lyrics timing</div><div class="setting-sub">Ball ahead of the singer? Press <b>−</b>. Behind? Press <b>+</b>. During a song: <b>[</b> and <b>]</b>. Bluetooth, AirPlay and some TVs play the sound late, so they need −.</div></div><div class="sync-ctl"><button class="btn btn-outline btn-sm" onclick="nudgeSync(-0.05)" aria-label="Show the lyrics later">−</button><span id="sync-val"></span><button class="btn btn-outline btn-sm" onclick="nudgeSync(0.05)" aria-label="Show the lyrics earlier">+</button></div></div>
+    <div class="setting-row"><div><div class="setting-label">Lines the singer sings first</div><div class="setting-sub">Songs with lyrics start this many lines before the stop, with the words on screen, so everyone gets into the song. 1 = only the line with the stop.</div></div>
+      <select class="setting-select" id="lead-lines" onchange="game.leadLines=+this.value;saveSettings()" aria-label="Lines the singer sings first">
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+      </select>
+    </div>
+    <div class="setting-row"><div><div class="setting-label">Stop the singer earlier</div><div class="setting-sub">Players still hear the start of the hidden word? Press <b>+</b> to stop the songs with lyrics a little sooner. The reveal starts from there, so nothing is skipped.</div></div><div class="sync-ctl"><button class="btn btn-outline btn-sm" onclick="nudgeStopEarly(-0.1)" aria-label="Stop the singer later">−</button><span id="stop-early-val"></span><button class="btn btn-outline btn-sm" onclick="nudgeStopEarly(0.1)" aria-label="Stop the singer earlier">+</button></div></div>
+    <div class="setting-row"><div><div class="setting-label">🔎 Check the stops</div><div class="setting-sub">Listen to where the singer stops in each song with lyrics. Mark the bad stops so the game skips them, and fix misheard words.</div></div><button class="btn btn-outline btn-sm" onclick="Checker.open()">Open</button></div>
+    <div id="lyrics-panel"></div>
+    <div class="setting-row"><div><div class="setting-label">🔁 Steal</div><div class="setting-sub">Before the reveal, another team can sing it too. If the first team is wrong and the stealing team is right, they get half the points.</div></div><button class="toggle on" id="toggle-steal" onclick="toggleSetting('stealOn','toggle-steal')" aria-label="Steal"></button></div>
+    <div class="setting-row"><div><div class="setting-label">🏆 Final round</div><div class="setting-sub">After round 3: one song per team, sing the whole next line for 1000 points.</div></div><button class="toggle on" id="toggle-final" onclick="toggleSetting('finalRound','toggle-final')" aria-label="Final round"></button></div>
+    <div class="setting-row"><span class="setting-label">Sound effects</span><button class="toggle on" id="toggle-sound" onclick="toggleSound()" aria-label="Sound effects"></button></div>
+    <div class="setting-row"><div><div class="setting-label">Turns per team, per round</div><div class="setting-sub">Rounds 1 to 3. The 🏆 final is 1 song per team.</div></div>
+      <select class="setting-select" id="turns-per-team" onchange="game.turnsPerTeam=+this.value;saveSettings()">
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+      </select>
+    </div>
+    <div class="setting-row"><span class="setting-label">Answer timer</span><button class="toggle" id="toggle-timer" onclick="toggleSetting('timerOn','toggle-timer')" aria-label="Answer timer"></button></div>
+    <div class="setting-row"><span class="setting-label">Timer length</span>
+      <select class="setting-select" id="timer-dur" onchange="game.timerDur=+this.value;saveSettings()">
+        <option value="10">10s</option><option value="15">15s</option><option value="30">30s</option><option value="45">45s</option>
+      </select>
+    </div>
+    <div class="setting-row"><div><div class="setting-label">Setlist: play real recordings</div><div class="setting-sub">Off = the synth singer performs your typed setlist lines</div></div><button class="toggle on" id="toggle-real" onclick="toggleSetting('realAudio','toggle-real')" aria-label="Play real songs"></button></div>
+    <div style="text-align:center;margin-top:16px"><button class="btn btn-gold btn-sm" onclick="closeSettings()">Done</button></div>
+  </div>
+</div>
+
+<!-- 🔎 CHECK THE STOPS -->
+<div class="chk-overlay" id="checker" hidden>
+  <div class="chk-box" role="dialog" aria-label="Check the stops">
+    <div class="chk-head">
+      <h3>🔎 Check the stops</h3>
+      <p>Before the party: listen to where the singer stops. Heard the start of the hidden words, or a strange spot? Mark it <b>✗</b> and the game never uses it. Stops marked <b>✓</b> are used first. Click a word to fix it.</p>
+      <button class="btn btn-gold btn-sm" onclick="Checker.close()">Done</button>
+    </div>
+    <div class="chk-main">
+      <div class="chk-side">
+        <input class="chk-find" id="chk-find" type="search" placeholder="Find a song…" aria-label="Find a song" oninput="Checker.renderSongs()">
+        <div class="chk-songs" id="chk-songs"></div>
+      </div>
+      <div class="chk-detail" id="chk-detail"></div>
+    </div>
+    <div class="chk-media" id="chk-media" aria-hidden="true"></div>
+  </div>
+</div>
+
+<script src="shared/media.js"></script>
+<script src="shared/setlist.js"></script>
+<script>
+/* ===================================================================
+   ROUNDS — like the TV show: difficulty rises each round
+   =================================================================== */
+const ROUNDS=[
+  {n:1,key:"easy",  label:"EASY",  points:100,color:"#2ecc71",range:[1,1],desc:"The singer stops — sing the missing <b>last word</b>!"},
+  {n:2,key:"medium",label:"MEDIUM",points:300,color:"#ffd700",range:[2,3],desc:"The singer stops — continue the next <b>2 to 3 words</b>!"},
+  {n:3,key:"hard",  label:"HARD",  points:500,color:"#ff2d7b",range:[4,8],desc:"The singer stops — sing the <b>rest of the line, 4 to 8 words</b>!"},
+  // the bonus round to end the night (⚙ 🏆 Final round): one song per team, a long line, big points
+  {n:4,key:"final", label:"FINAL", points:1000,color:"#00e5ff",range:[5,12],final:true,desc:"One song per team. Sing the <b>whole next line, 5 to 12 words</b>, for <b>1000 points</b>!"},
+];
+const lastRound=()=>game.finalRound?ROUNDS.length-1:ROUNDS.length-2;   // index of the last round played
+const turnsFor=ri=>ROUNDS[ri].final?1:game.turnsPerTeam;
+const roundName=r=>r.final?"🏆 FINAL ROUND":`ROUND ${r.n} · ${r.label}`;
+
+const CATEGORIES=[
+  {name:"Love Ballads",color:"#e6b800",emoji:"💕"},
+  {name:"Disco & Dance",color:"#ff2d7b",emoji:"🪩"},
+  {name:"Rock Anthems",color:"#e74c3c",emoji:"🎸"},
+  {name:"90s Pop",color:"#00bcd4",emoji:"📻"},
+  {name:"Soft Rock",color:"#9b59b6",emoji:"🎵"},
+  {name:"Diva Anthems",color:"#ff69b4",emoji:"👑"},
+  {name:"Modern Hits",color:"#2196f3",emoji:"🔥"},
+  {name:"Christmas",color:"#27ae60",emoji:"🎄"},
+  {name:"OPM",color:"#1d4fd6",emoji:"🇵🇭"},
+];
+
+const TEAM_COLORS=["#FF6B6B","#4ECDC4","#FFD93D","#6C5CE7","#00B894","#FD79A8","#74B9FF","#A29BFE"];
+const W=GSSetlist.words;
+
+/* === GAME STATE === */
+const game={
+  teams:[],currentTeam:0,roundIdx:0,turnInRound:0,
+  turnsPerTeam:2,timerOn:false,timerDur:15,soundOn:true,realAudio:true,useLibrary:true,excluded:[],useLyrics:true,chorusAll:true,lyricSync:0,
+  stopEarly:0,stealOn:true,finalRound:true,leadLines:4,
+  phase:"welcome",currentSeg:null,current:null,used:new Set(),timerInterval:null,wheelSegs:[],stealBy:null,
+};
+const SETTINGS_KEY="gs.singingbee.settings.v1";
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({turnsPerTeam:game.turnsPerTeam,timerOn:game.timerOn,timerDur:game.timerDur,realAudio:game.realAudio,useLibrary:game.useLibrary,excluded:game.excluded,useLyrics:game.useLyrics,chorusAll:game.chorusAll,lyricSync:game.lyricSync,stopEarly:game.stopEarly,stealOn:game.stealOn,finalRound:game.finalRound,leadLines:game.leadLines}));}catch(e){}}
+function loadSettings(){
+  try{const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"null");if(s)Object.assign(game,{turnsPerTeam:s.turnsPerTeam??2,timerOn:!!s.timerOn,timerDur:s.timerDur??15,realAudio:s.realAudio!==false,useLibrary:s.useLibrary!==false,excluded:Array.isArray(s.excluded)?s.excluded:[],useLyrics:s.useLyrics!==false,chorusAll:s.chorusAll!==false,lyricSync:Number(s.lyricSync)||0,
+    stopEarly:Math.max(0,Math.min(STOP_EARLY_MAX,Number(s.stopEarly)||0)),stealOn:s.stealOn!==false,finalRound:s.finalRound!==false,leadLines:[1,2,3,4,5].includes(s.leadLines)?s.leadLines:4});}catch(e){}
+  renderSync();renderStopEarly();
+  document.getElementById("toggle-lyrics").classList.toggle("on",game.useLyrics);
+  document.getElementById("toggle-chorus").classList.toggle("on",game.chorusAll);
+  document.getElementById("toggle-steal").classList.toggle("on",game.stealOn);
+  document.getElementById("toggle-final").classList.toggle("on",game.finalRound);
+  syncFinalStrip();
+  document.getElementById("turns-per-team").value=game.turnsPerTeam;
+  document.getElementById("lead-lines").value=game.leadLines;
+  document.getElementById("timer-dur").value=game.timerDur;
+  document.getElementById("toggle-timer").classList.toggle("on",game.timerOn);
+  document.getElementById("toggle-real").classList.toggle("on",game.realAudio);
+  document.getElementById("toggle-library").classList.toggle("on",game.useLibrary);
+}
+
+/* ===================================================================
+   SONGS FROM THE AUDIO FOLDER — GameShows/audio/<Artist>/song.mp3
+   No lyrics needed: the song plays and the host presses FREEZE.
+   =================================================================== */
+const LIB={all:[],folders:[],bySrc:new Map(),error:"",loaded:false};
+const SEG_COLORS=["#ff2d7b","#00bcd4","#e6b800","#9b59b6","#27ae60","#e74c3c","#2196f3","#ff69b4","#1d4fd6","#ff8c00"];
+async function loadLibrary(refresh){
+  Object.assign(LIB,await GSMedia.songLibrary(refresh));
+  refreshSetlistSummary();renderArtistList();
+}
+function libSongs(){if(!game.useLibrary)return [];const off=new Set(game.excluded);return LIB.all.filter(s=>!off.has(s.folder));}
+/* A folder named like a wheel category ("Love Ballads", "OPM", "Christmas") gets its emoji and colour. */
+function folderStyle(folder,label){
+  const c=CATEGORIES.find(k=>GSMedia.normTitle(k.name)===GSMedia.normTitle(label));
+  if(c)return {name:label,color:c.color,emoji:c.emoji};
+  const i=LIB.folders.findIndex(f=>f.folder===folder);
+  return {name:label,color:SEG_COLORS[(i<0?0:i)%SEG_COLORS.length],emoji:"🎵"};
+}
+/* songs already sung tonight go to the back of the line */
+const PLAYED_KEY="gs.singingbee.played.v1";
+let playedTonight=new Set();
+try{playedTonight=new Set(JSON.parse(sessionStorage.getItem(PLAYED_KEY)||"[]"));}catch(e){}
+function markPlayed(src){if(!src)return;playedTonight.add(src);try{sessionStorage.setItem(PLAYED_KEY,JSON.stringify([...playedTonight]));}catch(e){}}
+function renderArtistList(){
+  const box=document.getElementById("artist-list"),note=document.getElementById("lib-note");
+  box.classList.toggle("off",!game.useLibrary);
+  if(LIB.error){note.className="lib-note bad";note.textContent="⚠ "+LIB.error;box.innerHTML="";return;}
+  if(!LIB.folders.length){note.className="lib-note";note.innerHTML=LIB.loaded?"No songs in <b>GameShows/audio</b> yet. Make one folder per category (e.g. <b>Love Ballads</b>, <b>OPM</b>) and drop the songs in.":"Loading your songs…";box.innerHTML="";return;}
+  const off=new Set(game.excluded);
+  note.className="lib-note";note.textContent="Your categories (one per folder). Untick one to leave it out:";
+  box.innerHTML=LIB.folders.map(f=>`<label class="artist-opt"><input type="checkbox" data-folder="${escAttr(f.folder)}" ${off.has(f.folder)?"":"checked"}>${esc(f.label)}<small>${f.count} song${f.count===1?"":"s"}</small></label>`).join("");
+}
+function onArtistToggle(e){
+  const cb=e.target.closest("input[data-folder]");if(!cb)return;
+  const f=cb.dataset.folder,off=new Set(game.excluded);
+  if(cb.checked)off.delete(f);else off.add(f);
+  game.excluded=[...off];saveSettings();refreshSetlistSummary();
+}
+function toggleLibrary(){game.useLibrary=!game.useLibrary;document.getElementById("toggle-library").classList.toggle("on",game.useLibrary);renderArtistList();saveSettings();refreshSetlistSummary();}
+
+/* ===================================================================
+   SETLIST (host editor) — real songs with freeze cue points
+   =================================================================== */
+function validateEntry(e){
+  const out=[];
+  if(!e.title)out.push({level:"err",msg:"Add the song title."});
+  const lw=W(e.lead).length,aw=W(e.answer).length;
+  if(!lw)out.push({level:"err",msg:"Type what the singer sings before the stop."});
+  if(!aw)out.push({level:"err",msg:"Type the words the players must sing (the blank)."});
+  const r=ROUNDS[(Number(e.round)||1)-1]||ROUNDS[0];
+  if(aw&&(aw<r.range[0]||aw>r.range[1])){
+    const want=r.range[0]===r.range[1]?`${r.range[0]} word`:`${r.range[0]}–${r.range[1]} words`;
+    out.push({level:"warn",msg:`Round ${r.n} (${r.label}) expects ${want}; this blank has ${aw}.`});
+  }
+  if(!e.src){out.push({level:"info",msg:"No audio yet. The synth singer will perform this line until you add the real song."});}
+  else{
+    const start=Number(e.start)||0;
+    if(e.freeze==null||e.freeze==="")out.push({level:"err",msg:"Set the FREEZE point: play the song and press F right where the singer should stop."});
+    else if(start>=e.freeze)out.push({level:"err",msg:"FREEZE must come after START."});
+    if(e.end!=null&&e.end!==""&&e.freeze!=null&&e.end<=e.freeze)out.push({level:"warn",msg:"Reveal end should come after FREEZE."});
+  }
+  return out;
+}
+function isPlayable(e){return !!(e&&e.title&&W(e.lead).length&&W(e.answer).length);}
+
+/* ===================================================================
+   TIMED LYRICS (made on this computer by shared/lyrics.py)
+   =================================================================== */
+const rt=x=>Math.round(x*100)/100;
+const CHORUS_SHARE=0.7;   // how often a song with lyrics is stopped on a chorus line
+/* Setlist editor: fill "what was sung" + "the blank" around the host's FREEZE. */
+function fillEntryFromLyrics(e,doc){
+  const fz=Number(e.freeze);
+  if(e.freeze==null||e.freeze===""||!isFinite(fz))return "Set FREEZE first: play the song and press F right where the singer should stop.";
+  const r=ROUNDS[(Number(e.round)||1)-1]||ROUNDS[0];
+  const flat=[];doc.lines.forEach((l,li)=>l.words.forEach((w,wi)=>flat.push({...w,li,wi})));
+  const k=GSMedia.wordAtCue(flat.map(w=>w.t0),fz);   // the same word the F marker sits in front of
+  if(k<=0||k>=flat.length)return "No sung words found after the FREEZE point. Try moving FREEZE.";
+  const {li,wi}=flat[k],line=doc.lines[li];
+  let ans=line.words.slice(wi,wi+r.range[1]);
+  if(ans.length<r.range[0]&&doc.lines[li+1])ans=ans.concat(doc.lines[li+1].words).slice(0,r.range[1]);
+  const before=line.words.slice(0,wi),prev=doc.lines[li-1];
+  const lead=prev&&before.length<5?prev.words.concat(before):before;
+  if(!lead.length)return "No sung words found before the FREEZE point. Try moving FREEZE.";
+  const out={lead:lead.map(w=>w.w).join(" "),answer:ans.map(w=>w.w).join(" "),end:GSMedia.cueAfter(ans[ans.length-1],flat[k+ans.length])};
+  if(!Number(e.start)||Number(e.start)>=fz)out.start=rt(Math.max(0,lead[0].t0-2));
+  return out;
+}
+/* Every place this round can stop the singer, before the hidden words: Easy hides the last
+   word of a line, Medium 2–3, Hard 4–8 (or the whole next line), the final 5–12.
+   -> [{key, i (line), type: "tail"|"next", k, cut: {t, how}, lead: [words], ans: [words]}]
+   key = the hidden part's first word time: 🔎 Check the stops marks stops by it. */
+const stopKey=w=>w.t0.toFixed(2);
+function stopOptions(doc,ri,only){      // only: a Set of line numbers to choose from (e.g. the chorus)
+  const [lo,hi]=ROUNDS[ri].range,L=doc.lines,out=[];
+  const flat=L.flatMap(l=>l.words),at=new Map(flat.map((w,i)=>[w,i]));
+  // the hidden word follows promptly, and the singer can be stopped before it without
+  // giving it away (a real pause in the singing, or enough room for a safety gap)
+  const stop=(a,b)=>b.t0-a.t1<2.5?GSMedia.stopBefore(doc,flat,at.get(b)):null;
+  L.forEach((ln,i)=>{
+    const w=ln.words,n=w.length;
+    if(ln.t0<4||(only&&!only.has(i)))return;
+    for(let k=lo;k<=Math.min(hi,n-2);k++){
+      const s=stop(w[n-k-1],w[n-k]);if(!s)continue;
+      let lead=w.slice(0,n-k);const prev=L[i-1];
+      if(prev&&w[0].t0-prev.t1<4&&prev.words.length+lead.length<=14)lead=prev.words.concat(lead);
+      out.push({key:stopKey(w[n-k]),i,type:"tail",k,cut:s,lead,ans:w.slice(n-k)});
+    }
+    const nx=L[i+1];
+    if(lo>=4&&nx&&(!only||only.has(i+1))&&nx.words.length>=lo&&nx.words.length<=hi&&n>=3){
+      const s=stop(w[n-1],nx.words[0]);
+      if(s)out.push({key:stopKey(nx.words[0]),i,type:"next",k:nx.words.length,cut:s,lead:w,ans:nx.words});
+    }
+  });
+  return out;
+}
+/* ⚙ Lines the singer sings first: the song starts n lines before the stop (counting the stop's
+   own line), so the room gets into the song, not just one line. firstT / lastT: the first word
+   on screen and the last one sung before the stop. Never reaches back across an instrumental
+   break (LEADIN_GAP) or more than LEADIN_MAX s before the stop.
+   -> {start, lines: [[{w,t0}],…] (the lines before the words on screen)}, or null. */
+const LEADIN_MAX=25,LEADIN_GAP=6,LEADIN_PRE=1.5;
+function leadIn(doc,start,firstT,lastT,n){
+  if(!(n>1))return null;
+  const L=doc.lines,a=lineAt(doc,firstT),z=lineAt(doc,lastT);
+  if(a<0||z<a)return null;
+  let s=a;
+  while(s>0&&z-s+2<=n&&L[s].t0-L[s-1].t1<=LEADIN_GAP&&lastT-L[s-1].t0<=LEADIN_MAX)s--;
+  if(s===a)return null;
+  // a little music first, starting after the word before that line (so no extra line is heard)
+  const prev=s>0?L[s-1].words[L[s-1].words.length-1]:null;
+  const pre=Math.max(0,Math.min(L[s].t0-0.3,Math.max(L[s].t0-LEADIN_PRE,prev?prev.t0+0.3:0)));
+  const from=rt(Math.min(Number(start)||0,pre)),lines=sungLines(doc,from,firstT);   // a START set earlier by hand: from there
+  return lines.length?{start:from,lines}:null;
+}
+/* No lead-in (⚙ 1 line, an instrumental break, the song's first line): the words sung from the
+   host's START down to the words on screen still show. -> {start, lines} or null */
+function fromStart(doc,start,firstT){
+  const st=Number(start)||0,lines=sungLines(doc,st,firstT);
+  return lines.length?{start:st,lines}:null;
+}
+/* every word sung from `from` until the words on screen, line by line -> [[{w,t0}],…]
+   (the box shows all of them, so nothing the players hear is missing from it) */
+function sungLines(doc,from,firstT){
+  const lines=[];
+  doc.lines.forEach(l=>{const w=l.words.filter(x=>x.t0>=from-0.005&&x.t0<firstT-1e-4);if(w.length)lines.push(w.map(x=>({w:x.w,t0:x.t0})));});
+  return lines;
+}
+/* one stop -> what the game plays: the words on screen, Start, Freeze and Reveal end */
+function planOf(doc,o){
+  const all=o.lead.concat(o.ans),last=o.ans[o.ans.length-1],flat=doc.lines.flatMap(l=>l.words);
+  return {
+    words:all.map(w=>w.w),times:all.map(w=>w.t0),firstBlank:o.lead.length,
+    start:rt(Math.max(0,o.lead[0].t0-2.2)),
+    freeze:o.cut.t,stopHow:o.cut.how,key:o.key,
+    end:GSMedia.cueAfter(last,flat[flat.indexOf(last)+1]),
+  };
+}
+/* Game: choose a stop that fits the round, at random. marks (from 🔎 Check the stops): stops
+   marked ✗ are never used; goodOnly: only stops marked ✓. */
+function planFromLyrics(doc,ri,only,marks,goodOnly){
+  let opts=stopOptions(doc,ri,only);
+  if(marks)opts=opts.filter(o=>goodOnly?marks[o.key]==="good":marks[o.key]!=="bad");
+  if(!opts.length)return null;
+  // Hard and the final prefer "sing the next line"; otherwise any fitting line
+  const next=opts.filter(o=>o.type==="next");
+  const pool=ROUNDS[ri].range[0]>=4&&next.length&&Math.random()<(ROUNDS[ri].final?0.85:0.6)?next:opts;
+  // a line first, then one of its stops (a line with more stops isn't picked more often)
+  const lines=[...new Set(pool.map(o=>o.type+o.i))],ln=lines[Math.floor(Math.random()*lines.length)];
+  const same=pool.filter(o=>o.type+o.i===ln);
+  return planOf(doc,same[Math.floor(Math.random()*same.length)]);
+}
+/* A stop the host checked and marked ✓ first. Else a chorus line (the part everybody knows):
+   always with ✨ Chorus for every song, else most of the time. When no chorus line fits the
+   round, any line. Stops marked ✗ never. */
+function lyricPlan(doc,ri,src){
+  const marks=src?StopMarks.marks(src):null;
+  const good=marks&&Object.values(marks).includes("good")&&planFromLyrics(doc,ri,null,marks,true);
+  if(good)return good;
+  const hl=GSMedia.highlight(doc);
+  return (hl&&Math.random()<(game.chorusAll?1:CHORUS_SHARE)&&planFromLyrics(doc,ri,hl.hook,marks))||planFromLyrics(doc,ri,null,marks);
+}
+async function startLyricSong(ch){
+  const doc=await GSMedia.lyrics(ch.src);
+  if(game.current!==ch||game.phase!=="challenge")return;
+  const plan=doc&&lyricPlan(doc,game.roundIdx,ch.src);
+  if(!plan){Live.start(ch);return;}                 // no line fits this round: host freezes live
+  Object.assign(ch,{words:plan.words,wordTimes:plan.times,firstBlank:plan.firstBlank,start:plan.start,freeze:plan.freeze,end:plan.end,lyricMode:true});
+  markPlayed(ch.src);
+  Karaoke.build(ch);
+  Karaoke.play();
+}
+/* Setlist editor "✨ Use the chorus": Start / Freeze / Reveal end on a chorus line that fits the round. */
+function chorusPlanForEntry(e,doc,hl){
+  const ri=Math.max(0,Math.min(ROUNDS.length-1,(Number(e.round)||1)-1)),r=ROUNDS[ri];
+  if(!hl)return "No chorus found in these lyrics (no part of the song repeats). Click a word in the lyrics to set the cues yourself.";
+  const inHl=new Set();for(let i=hl.start;i<=hl.end;i++)inHl.add(i);
+  const marks=StopMarks.marks(e.src);   // never a stop marked ✗ in 🔎 Check the stops
+  const plan=planFromLyrics(doc,ri,inHl,marks)||planFromLyrics(doc,ri,hl.hook,marks);
+  if(!plan)return `No chorus line fits Round ${r.n} (${r.range[0]===r.range[1]?"1 hidden word":r.range[0]+"–"+r.range[1]+" hidden words"}). Try another round, or click a word in the lyrics to set the cues yourself.`;
+  return {start:plan.start,freeze:plan.freeze,end:plan.end,
+    lead:plan.words.slice(0,plan.firstBlank).join(" "),answer:plan.words.slice(plan.firstBlank).join(" ")};
+}
+function isLive(ch){return !!(ch&&ch.auto&&!ch.lyricMode);}
+/* Lyrics look wrong? The host takes over and freezes by hand, from the same spot. */
+function switchToLive(){
+  const ch=game.current;if(!ch||!ch.lyricMode)return;
+  stopTimer();Karaoke.stopAll();ch.lyricMode=false;
+  Live.start(ch,ch.start);
+}
+function hasRealCue(e){return !!(e.src&&e.freeze!=null&&e.freeze!==""&&(Number(e.start)||0)<Number(e.freeze));}
+
+const Setlist=GSSetlist.create({
+  gameId:"singing-bee",
+  storageKey:"gs.singingbee.setlist.v1",
+  seedUrl:"singing-bee-setlist.json",
+  heading:"🎛 Singing Bee · Setlist & Audio",
+  intro:"<b>Optional.</b> Songs in your audio folder already play automatically, and you press FREEZE live. Prepare a song here to get a fixed stop point and the <b>lyrics on screen</b> with a bouncing ball. Prepared songs play first in their round. <b>1)</b> Pick a song from the <b>song library</b> or paste a YouTube link. <b>2)</b> Play it and press <b>S</b> where the singer starts and <b>F</b> exactly where the singer should stop. Or click a word in the <b>lyrics</b> beside the player, or press <b>✨ Use the chorus</b>. <b>3)</b> Check the words the singer sings and the words the players must continue.",
+  sourceHint:"Your audio folder works best and plays offline. For YouTube, use the official music video or a live performance. Avoid <b>lyric videos</b> since they show the answer on screen, and if a video won't play here, its owner has blocked embedding.",
+  groupField:{key:"round",label:"Round",options:ROUNDS.map(r=>({value:r.n,label:`Round ${r.n} · ${r.label}`}))},
+  fields:[
+    {key:"title",label:"Song title",type:"text",placeholder:"Song title"},
+    {key:"artist",label:"Artist",type:"text",placeholder:"Singer / band"},
+    {key:"cat",label:"Category (wheel)",type:"select",numeric:true,options:CATEGORIES.map((c,i)=>({value:i,label:c.emoji+" "+c.name})),
+      fixed:e=>{const f=songFolder(e.src);if(!f)return "";const b=folderStyle(f.folder,f.category);return {text:b.emoji+" "+f.category,hint:"From the song's folder in audio/. To change it, move the song to another folder."};}},
+    {key:"year",label:"Year",type:"number",placeholder:"optional"},
+  ],
+  cues:[
+    {key:"start",label:"Start",hotkey:"S",hint:"singer begins the stanza"},
+    {key:"freeze",label:"Freeze",hotkey:"F",hint:"singer stops, players continue"},
+    {key:"end",label:"Reveal end",hotkey:"E",hint:"after the missing words are sung"},
+  ],
+  tests:[
+    {label:"▶ Test: Start → Freeze",from:"start",to:"freeze"},
+    {label:"▶ Test the reveal: Freeze → End",from:"freeze",to:"end",fallbackLen:6},
+  ],
+  lyricFields:[
+    {key:"lead",label:"What the singer sings before the stop (shown on screen)",type:"textarea",placeholder:"The words sung right before the freeze"},
+    {key:"answer",label:"What the players must sing (hidden blank) · Round 1: 1 word · Round 2: 2–3 · Round 3: 4–8 · Final: 5–12",type:"text",wide:true,placeholder:"The missing words"},
+  ],
+  blank:group=>({round:group||1,title:"",artist:"",cat:0,year:"",src:"",start:0,freeze:null,end:null,lead:"",answer:""}),
+  makeLyrics:true,          // songs picked for the setlist get their lyrics made first
+  fillFromLyrics:fillEntryFromLyrics,
+  highlightPlan:chorusPlanForEntry,
+  // stops set earlier (or by a click on a word) are moved earlier if the hidden word would be heard
+  safeCue:(e,doc)=>{if(e.freeze==null||e.freeze==="")return null;const t=GSMedia.safeFreeze(doc,e.freeze);return t<Number(e.freeze)-0.005?{freeze:t}:null;},
+  chorusAll:{get:()=>game.chorusAll,set:v=>setChorusAll(v)},   // the ✨ switch, shared with ⚙ settings
+  lyricRegions:["sung before the stop","what the players sing"],
+  validate:validateEntry,
+  onChange:()=>refreshSetlistSummary(),
+  onClose:()=>{game.phase="welcome";showScreen("welcome");refreshSetlistSummary();},
+});
+
+function refreshSetlistSummary(){
+  const el=document.getElementById("setlist-summary");if(!el)return;
+  const list=Setlist.list.filter(isPlayable),auto=libSongs();
+  const parts=[];
+  if(auto.length){
+    const off=new Set(game.excluded),names=LIB.folders.filter(f=>!off.has(f.folder)&&f.count).map(f=>esc(f.label));
+    const lyr=game.useLyrics?auto.filter(s=>s.lyrics).length:0;
+    parts.push(`🎵 <b>${auto.length}</b> songs from your audio folder (${names.join(", ")}).`+
+      (lyr?` <b>${lyr}</b> have lyrics, so the singer stops by itself.`:"")+
+      (lyr<auto.length?` For ${lyr?"the rest":"these"}, you press <b>FREEZE</b> (F or Space) when the singer finishes a line.`:""));
+  }else if(game.useLibrary&&LIB.error)parts.push("⚠ "+esc(LIB.error));
+  else if(game.useLibrary&&LIB.loaded)parts.push("No songs in <b>GameShows/audio</b> yet. Make one folder per category (e.g. <b>Love Ballads</b>, <b>OPM</b>) and drop the songs in.");
+  if(list.length){
+    const c=ROUNDS.map(r=>list.filter(e=>Number(e.round)===r.n).length);
+    parts.push(`🎛 Prepared in the setlist: <b>${c[0]}</b> easy · <b>${c[1]}</b> medium · <b>${c[2]}</b> hard`+(c[3]?` · <b>${c[3]}</b> final`:"")+`. These play first in their round.`);
+  }
+  if(!parts.length)parts.push("Loading your songs…");
+  el.innerHTML=parts.join("<br>");
+}
+function openSetlist(){
+  Karaoke.stopAll();SFX.stopBG();
+  game.phase="setlist";showScreen("setlist");
+  Setlist.open(document.getElementById("setlist-root"));
+}
+
+/* ===================================================================
+   AUDIO — sound effects + background loop
+   =================================================================== */
+const SFX={
+  ctx:null,bgInterval:null,bgGain:null,
+  init(){if(this.ctx)return;try{this.ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}},
+  resume(){if(this.ctx&&this.ctx.state==="suspended")this.ctx.resume();},
+  osc(freq,type,startT,dur,vol){if(!this.ctx||!game.soundOn)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.ctx.destination);o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(vol,startT);g.gain.exponentialRampToValueAtTime(0.001,startT+dur);o.start(startT);o.stop(startT+dur);},
+  tick(){if(!this.ctx||!game.soundOn)return;this.osc(900+Math.random()*300,"sine",this.ctx.currentTime,0.04,0.18);},
+  fanfare(){if(!this.ctx||!game.soundOn)return;const t=this.ctx.currentTime;[523.25,659.25,783.99,1046.5].forEach((f,i)=>this.osc(f,"triangle",t+i*0.09,0.8,0.15));},
+  correct(){if(!this.ctx||!game.soundOn)return;const t=this.ctx.currentTime;[523.25,659.25,783.99,1046.5].forEach((f,i)=>this.osc(f,"triangle",t+i*0.12,0.5,0.18));},
+  wrong(){if(!this.ctx||!game.soundOn)return;const t=this.ctx.currentTime;this.osc(350,"sawtooth",t,0.6,0.12);this.osc(280,"sawtooth",t+0.15,0.5,0.1);},
+  recordStop(){
+    if(!this.ctx||!game.soundOn)return;const t=this.ctx.currentTime;
+    const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.ctx.destination);
+    o.type="sawtooth";o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(55,t+0.5);
+    g.gain.setValueAtTime(0.16,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.55);o.start(t);o.stop(t+0.55);
+  },
+  startBG(){
+    if(!this.ctx||!game.soundOn||this.bgInterval)return;
+    this.bgGain=this.ctx.createGain();this.bgGain.gain.value=0.05;this.bgGain.connect(this.ctx.destination);
+    const beat=0.5;
+    const playBar=()=>{if(!this.ctx||!game.soundOn||!this.bgGain)return;const now=this.ctx.currentTime;
+      for(let i=0;i<4;i+=2){const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.bgGain);const t=now+i*beat;o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+0.1);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.start(t);o.stop(t+0.25);}
+      [130.81,130.81,164.81,146.83].forEach((freq,i)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.bgGain);o.type="sine";o.frequency.value=freq;const t=now+i*beat;g.gain.setValueAtTime(0.6,t);g.gain.exponentialRampToValueAtTime(0.001,t+beat*0.9);o.start(t);o.stop(t+beat);});};
+    playBar();this.bgInterval=setInterval(playBar,beat*4*1000);
+  },
+  stopBG(){if(this.bgInterval){clearInterval(this.bgInterval);this.bgInterval=null;}if(this.bgGain){try{this.bgGain.gain.exponentialRampToValueAtTime(0.001,this.ctx.currentTime+0.3);}catch(e){}this.bgGain=null;}},
+  wheelMusic:null,
+  startWheel(){if(!this.ctx||!game.soundOn)return;const g=this.ctx.createGain();g.gain.value=0.05;g.connect(this.ctx.destination);const o=this.ctx.createOscillator();o.type="sine";o.frequency.value=220;const lfo=this.ctx.createOscillator();lfo.frequency.value=4;const lg=this.ctx.createGain();lg.gain.value=30;lfo.connect(lg);lg.connect(o.frequency);o.connect(g);lfo.start();o.start();this.wheelMusic={o,lfo};},
+  stopWheel(){if(this.wheelMusic){try{this.wheelMusic.o.stop();this.wheelMusic.lfo.stop();}catch(e){}this.wheelMusic=null;}}
+};
+
+/* ===================================================================
+   KARAOKE ENGINE
+   Plays the real recording (YouTube / audio file) from START to FREEZE
+   — or, with no recording, a synthesized singer — while a bouncing ball
+   follows the lyrics. At the freeze the singer stops and the players
+   continue the hidden words.
+   =================================================================== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function seedFrom(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}return h>>>0;}
+function freqOf(semisFromA4){return 440*Math.pow(2,semisFromA4/12);}
+function syllables(word){word=(word||"").toLowerCase().replace(/[^a-z]/g,"");if(!word)return 1;const m=word.match(/[aeiouy]+/g);let n=m?m.length:1;if(word.length>3&&word.endsWith("e"))n--;return Math.max(1,n);}
+
+const stageEl=document.getElementById("stage");
+const stagePlayer=new GSMedia.Player(document.getElementById("media-frame"),{controls:false});
+
+const Karaoke={
+  tokens:[],firstBlank:0,beatDur:0.42,
+  bandGain:null,voiceGain:null,scheduled:[],timeouts:[],
+  playing:false,frozen:false,revealed:false,mode:"synth",token:0,lastHi:-1,hasVideo:false,
+
+  build(ch){
+    const rng=mulberry32(seedFrom(ch.title+ch.artist));
+    const root=[-9,-7,-5,-4,-2,-12][Math.floor(rng()*6)];
+    const penta=[0,2,4,7,9,12,14];
+    let deg=2+Math.floor(rng()*2);
+    const next=()=>{deg=Math.max(0,Math.min(penta.length-1,deg+[-2,-1,-1,0,1,1,2][Math.floor(rng()*7)]));return freqOf(root+penta[deg]);};
+    this.firstBlank=ch.firstBlank;this.revealed=false;this.tokens=[];
+    let beat=0;
+    ch.words.forEach((w,i)=>{
+      const sy=Math.min(4,syllables(w));const notes=[];for(let k=0;k<sy;k++)notes.push(next());
+      this.tokens.push({text:w,isBlank:i>=this.firstBlank,startBeat:beat,beats:sy,notes});
+      beat+=sy+0.28;
+    });
+    const wrap=document.getElementById("lyric-wrap");
+    clearLyrics();
+    this.tokens.forEach(tok=>{
+      const s=document.createElement("span");
+      s.className="word"+(tok.isBlank?" blank":"");
+      if(tok.isBlank){const letters=tok.text.replace(/[^\p{L}']/gu,"").length||2;s.style.minWidth=Math.min(6,Math.max(1.4,letters*0.55))+"em";}
+      else s.textContent=tok.text;
+      wrap.appendChild(s);
+    });
+  },
+  wordEls(){return [...document.getElementById("lyric-wrap").querySelectorAll(".word")];},
+
+  voice(freq,start,dur,vol){
+    const ctx=SFX.ctx;if(!ctx||!this.voiceGain)return;
+    const o1=ctx.createOscillator();o1.type="sawtooth";o1.frequency.value=freq;
+    const o2=ctx.createOscillator();o2.type="sine";o2.frequency.value=freq;
+    const vib=ctx.createOscillator();vib.frequency.value=5.5;const vg=ctx.createGain();vg.gain.value=freq*0.012;vib.connect(vg);vg.connect(o1.frequency);vg.connect(o2.frequency);
+    const lp=ctx.createBiquadFilter();lp.type="lowpass";lp.frequency.value=2600;
+    const bp=ctx.createBiquadFilter();bp.type="bandpass";bp.frequency.value=1100;bp.Q.value=1.4;
+    const g=ctx.createGain();g.gain.setValueAtTime(0.0001,start);g.gain.linearRampToValueAtTime(vol,start+0.05);g.gain.setValueAtTime(vol,start+Math.max(0.06,dur-0.08));g.gain.exponentialRampToValueAtTime(0.001,start+dur);
+    o1.connect(lp);o2.connect(bp);lp.connect(g);bp.connect(g);g.connect(this.voiceGain);
+    [vib,o1,o2].forEach(o=>{o.start(start);o.stop(start+dur);});
+    this.scheduled.push(o1,o2,vib);
+  },
+  pad(start,dur){const ctx=SFX.ctx;[-12,-5,0,4].forEach(semi=>{const o=ctx.createOscillator();o.type="triangle";o.frequency.value=freqOf(-9+semi);const g=ctx.createGain();g.gain.setValueAtTime(0.0001,start);g.gain.linearRampToValueAtTime(0.03,start+0.3);g.gain.setValueAtTime(0.03,start+Math.max(0.35,dur-0.3));g.gain.exponentialRampToValueAtTime(0.001,start+dur);o.connect(g);g.connect(this.bandGain);o.start(start);o.stop(start+dur);this.scheduled.push(o);});},
+  beatTrack(start,count){const ctx=SFX.ctx;for(let i=0;i<count;i++){const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(this.bandGain);const t=start+i*this.beatDur;o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+0.09);g.gain.setValueAtTime(0.5,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.2);o.start(t);o.stop(t+0.22);this.scheduled.push(o);}},
+  gains(){
+    if(!this.bandGain){this.bandGain=SFX.ctx.createGain();this.bandGain.gain.value=0.5;this.bandGain.connect(SFX.ctx.destination);}
+    if(!this.voiceGain){this.voiceGain=SFX.ctx.createGain();this.voiceGain.gain.value=0.9;this.voiceGain.connect(SFX.ctx.destination);}
+  },
+
+  play(short){            // short: 🔁 Replay, from the line before the stop (not the lines before it)
+    const ch=game.current;if(!ch)return;
+    const my=++this.token;
+    this.stopSounds();stagePlayer.stopWatch();stagePlayer.pause();
+    this.playing=true;this.frozen=false;this.lastHi=-1;this.endIntro();
+    SFX.stopBG();
+    stageEl.classList.remove("frozen","idle");
+    this.wordEls().forEach(el=>el.classList.remove("sung","active"));
+    showControls({replay:false,reveal:false,correct:false,wrong:false,skip:true});
+    if((game.realAudio||ch.lyricMode)&&hasRealCue(ch))this.playMedia(ch,my,short);
+    else{setStageMode("singers");setStatus("🎵 Listen to the singer...","listen");this.playSynth();}
+  },
+
+  async playMedia(ch,my,short){
+    setStatus("⏳ Loading the song...","listen");
+    stageEl.classList.add("idle");
+    try{
+      if(stagePlayer.src!==ch.src||!stagePlayer.ready){
+        const info=await stagePlayer.load(ch.src);
+        if(my!==this.token)return;
+        this.hasVideo=info.hasVideo;
+      }
+    }catch(err){if(my===this.token)this.mediaFailed(err);return;}
+    if(my!==this.token)return;
+    const lib=LIB.bySrc.get(ch.src),doc=ch.lyricMode||(lib&&lib.lyrics)?await GSMedia.lyrics(ch.src):null;
+    if(my!==this.token)return;
+    if(ch.wordTimes===undefined){                 // setlist song: real word times, if it has lyrics
+      if(doc)ch.freeze=GSMedia.safeFreeze(doc,ch.freeze);   // never let the hidden word through
+      ch.wordTimes=doc?timesFromLyrics(ch,doc):null;
+    }
+    // ⚙ Lines the singer sings first: start a few lines before the words on screen
+    // (or, with no lead-in, from the host's START: every word the players hear is on screen)
+    if(ch.leadIn===undefined)ch.leadIn=doc&&ch.wordTimes?((this.firstBlank>0&&leadIn(doc,ch.start,ch.wordTimes[0],ch.wordTimes[this.firstBlank-1],game.leadLines))||fromStart(doc,ch.start,ch.wordTimes[0])):null;
+    this.layout(ch,doc,ch.leadIn);              // every line from the start down to the blank
+    const intro=short?null:ch.leadIn;
+    this.mode="media";
+    setStageMode(this.hasVideo?"video":"singers");
+    stageEl.classList.remove("idle");
+    if(intro)this.startIntro(ch.wordTimes[0]);
+    setStatus(this.intro?"🎶 Sing along...":"🎵 Listen to the singer...","listen");
+    const start=intro?intro.start:Number(ch.start)||0,freeze=ch.stopAt=stopTime(ch.start,ch.freeze);   // ⚙ Stop the singer earlier
+    stagePlayer.onError=err=>{if(my===this.token&&this.playing)this.mediaFailed(err);};
+    stagePlayer.playRange(start,freeze,{
+      onTick:t=>{
+        if(my!==this.token)return;
+        if(this.intro){                         // the lines sung first
+          if(lyricNow(t)<this.introEnd){this.followIntro(lyricNow(t));return;}
+          this.endIntro(true);setStatus("🎵 Listen to the singer...","listen");
+        }
+        let i;
+        if(ch.wordTimes){                       // real word timings from the lyrics
+          i=-1;while(i+1<this.firstBlank&&ch.wordTimes[i+1]<=lyricNow(t))i++;
+          if(i<0)return;
+        }else{
+          const p=(t-start)/Math.max(0.2,freeze-start);
+          i=Math.max(0,Math.min(this.firstBlank-1,Math.floor(p*this.firstBlank)));
+        }
+        if(i!==this.lastHi){this.lastHi=i;this.highlight(i);}
+      },
+      onEnd:()=>{if(my===this.token)this.freeze(true);}
+    });
+  },
+  mediaFailed(err){
+    stagePlayer.stopWatch();this.endIntro();
+    toast("⚠ "+err.message+" The synth singer will perform instead.");
+    setStageMode("singers");
+    stageEl.classList.remove("idle");
+    setStatus("🎵 Listen to the singer...","listen");
+    this.playSynth();
+  },
+
+  playSynth(){
+    this.mode="synth";
+    if(!SFX.ctx||!game.soundOn){this.freeze(false);return;}
+    SFX.resume();this.gains();
+    const bd=this.beatDur,start=SFX.ctx.currentTime+0.15;
+    const blankBeat=this.tokens[this.firstBlank].startBeat;
+    this.pad(start,blankBeat*bd+0.6);
+    this.beatTrack(start,Math.ceil(blankBeat));
+    for(let i=0;i<this.firstBlank;i++){
+      const tok=this.tokens[i],wStart=start+tok.startBeat*bd,per=tok.beats*bd/tok.notes.length;
+      tok.notes.forEach((f,k)=>this.voice(f,wStart+k*per,per*0.95,0.5));
+      this.timeouts.push(setTimeout(()=>this.highlight(i),(tok.startBeat*bd+0.15)*1000));
+    }
+    this.timeouts.push(setTimeout(()=>this.freeze(true),(blankBeat*bd+0.15)*1000));
+  },
+
+  highlight(i){
+    const els=this.wordEls();els.forEach(el=>el.classList.remove("active"));
+    for(let k=0;k<i;k++)els[k]&&els[k].classList.add("sung");
+    const el=els[i];if(!el)return;el.classList.add("active");
+    ballTo(el);
+  },
+  /* Lyric songs: the box shows the song line by line, from where the music starts down to the
+     blank: the lines sung first (.iw, ⚙ Lines the singer sings first, or from the host's START),
+     then the game's own words (.word). The .word spans keep their order, so wordEls() and
+     highlight() work as before. Everything stays on screen through the stop and the reveal. */
+  layout(ch,doc,lead){
+    const wrap=document.getElementById("lyric-wrap"),els=this.wordEls(),times=ch.wordTimes;
+    if(!doc||!times||els.length!==times.length||wrap.classList.contains("rows"))return;
+    let last=-1;const lineOf=t=>(last=Math.max(last,lineAt(doc,t)));   // in song order: never back up a line
+    const items=[];
+    if(lead)lead.lines.forEach(l=>l.forEach(w=>{
+      const s=document.createElement("span");s.className="iw";s.textContent=w.w;s.dataset.t=w.t0;
+      items.push({k:lineOf(w.t0),el:s});
+    }));
+    els.forEach((el,i)=>items.push({k:lineOf(times[i]),el}));
+    const rows=new Map();
+    items.forEach(x=>{let r=rows.get(x.k);if(!r){r=document.createElement("div");r.className="lrow";rows.set(x.k,r);}r.appendChild(x.el);});
+    rows.forEach(r=>wrap.appendChild(r));
+    wrap.classList.add("rows");
+    document.getElementById("challenge").classList.toggle("many-lines",rows.size>2);
+  },
+  leadEls(){return [...document.querySelectorAll("#lyric-wrap .iw")];},
+  /* the ball runs over the lines sung first, then moves on to the game's words */
+  intro:null,introEnd:0,introHi:-2,
+  startIntro(firstT){
+    const els=this.leadEls();if(!els.length)return;
+    this.intro=els;this.introHi=-2;this.introEnd=firstT-0.005;
+    els.forEach(el=>el.classList.remove("sung","active"));
+    this.followIntro(-Infinity);
+  },
+  followIntro(now){
+    const els=this.intro;if(!els)return;
+    let k=-1;els.forEach((el,j)=>{if(Number(el.dataset.t)<=now)k=j;});
+    if(k===this.introHi)return;
+    this.introHi=k;
+    els.forEach((el,j)=>{el.classList.toggle("sung",j<k);el.classList.toggle("active",j===k);});
+    if(k<0)document.getElementById("ball").classList.remove("show");else ballTo(els[k]);
+  },
+  endIntro(keepBall){                           // the lines sung first stay on screen, sung
+    this.leadEls().forEach(el=>{el.classList.remove("active");el.classList.add("sung");});
+    if(!this.intro)return;
+    this.intro=null;this.lastHi=-1;
+    if(!keepBall)document.getElementById("ball").classList.remove("show");
+  },
+
+  freeze(withSound){
+    this.playing=false;this.frozen=true;this.stopSounds();this.endIntro();
+    const els=this.wordEls();els.forEach(el=>el.classList.remove("active"));
+    for(let k=0;k<this.firstBlank;k++)els[k]&&els[k].classList.add("sung");
+    document.getElementById("ball").classList.remove("show");
+    stageEl.classList.add("frozen");
+    if(withSound)SFX.recordStop();
+    if(this.revealed){
+      setStatus("🎶 "+this.answerText(),"win");
+      showControls({replay:true,reveal:false,correct:true,wrong:true,skip:false});
+      return;
+    }
+    const n=this.tokens.length-this.firstBlank;
+    setStatus(n===1?"🎤 SING THE MISSING WORD!":`🎤 CONTINUE THE SONG! (${n} words)`,"freeze");
+    showControls({replay:true,reveal:true,correct:false,wrong:false,skip:true});
+    if(game.timerOn)startTimer();
+  },
+  answerText(){return this.tokens.slice(this.firstBlank).map(t=>t.text).join(" ");},
+
+  reveal(){
+    this.revealed=true;
+    const els=this.wordEls(),ch=game.current;
+    for(let i=this.firstBlank;i<this.tokens.length;i++){   // the missing words show right away
+      const el=els[i];if(el&&!el.classList.contains("reveal")){el.textContent=this.tokens[i].text;el.classList.add("reveal");}
+    }
+    const timed=!!(ch.wordTimes&&this.mode==="media"&&stagePlayer.ready);
+    stageEl.classList.remove("frozen");followWords.last=-2;
+    const my=++this.token;
+    if(this.mode==="media"&&stagePlayer.ready){
+      const freeze=ch.stopAt!=null?ch.stopAt:Number(ch.freeze);   // where the singer stopped
+      const end=(ch.end!=null&&ch.end!==""&&Number(ch.end)>freeze)?Number(ch.end):freeze+Math.max(3,(this.tokens.length-this.firstBlank)*0.8+1.5);
+      stagePlayer.onError=null;
+      // the ball follows the singer up to the reveal end; then the song plays on until the host stops it
+      let following=true;   // the player is paused at the freeze, so the time can't lag past `end`
+      stagePlayer.playRange(freeze,null,{
+        onTick:t=>{
+          if(my!==this.token||!following)return;
+          if(t<end){if(timed)followWords(ch.wordTimes,t);}
+          else{following=false;stopFollowing();}
+        },
+        onEnd:()=>{if(my===this.token)this.stopMusic();},
+      });
+      return true;
+    }
+    if(SFX.ctx&&game.soundOn){
+      SFX.resume();this.gains();
+      let t=SFX.ctx.currentTime+0.1;const bd=this.beatDur*0.9;
+      for(let i=this.firstBlank;i<this.tokens.length;i++){const tok=this.tokens[i],per=tok.beats*bd/tok.notes.length;tok.notes.forEach((f,k)=>this.voice(f,t+k*per,per*0.95,0.6));t+=tok.beats*bd+0.1;}
+      this.timeouts.push(setTimeout(()=>{if(my===this.token)stageEl.classList.add("idle");},(t-SFX.ctx.currentTime)*1000));
+    }
+    return false;
+  },
+  stopMusic(){
+    this.token++;stagePlayer.stopWatch();stagePlayer.pause();
+    stopFollowing();stageEl.classList.add("idle");
+    if(this.revealed&&game.phase==="challenge")showControls({replay:true,reveal:false,correct:true,wrong:true,skip:false});
+  },
+
+  stopSounds(){
+    this.timeouts.forEach(t=>clearTimeout(t));this.timeouts=[];
+    this.scheduled.forEach(n=>{try{n.stop();}catch(e){}});this.scheduled=[];
+    if(this.bandGain){try{this.bandGain.disconnect();}catch(e){}this.bandGain=null;}
+    if(this.voiceGain){try{this.voiceGain.disconnect();}catch(e){}this.voiceGain=null;}
+  },
+  stopAll(){
+    this.token++;this.stopSounds();
+    stagePlayer.stopWatch();stagePlayer.pause();stagePlayer.onError=null;
+    this.playing=false;this.frozen=false;
+    Live.stop();
+  }
+};
+function setStageMode(mode){stageEl.classList.toggle("video",mode==="video");}
+function clearLyrics(){
+  const wrap=document.getElementById("lyric-wrap");wrap.classList.remove("rows");Karaoke.intro=null;
+  document.getElementById("challenge").classList.remove("many-lines");
+  wrap.querySelectorAll(".word,.lrow,.live-label,.live-notes").forEach(n=>n.remove());
+  document.getElementById("ball").classList.remove("show");
+  followWords.last=-2;
+}
+/* the bouncing ball hops onto a word */
+function ballTo(el){
+  const ball=document.getElementById("ball"),wrap=document.getElementById("lyric-wrap");
+  const r=el.getBoundingClientRect(),wr=wrap.getBoundingClientRect();
+  ball.classList.add("show");ball.style.left=(r.left-wr.left+r.width/2-8)+"px";ball.style.top=(r.top-wr.top-14)+"px";
+}
+/* The ball takes BALL_TRAVEL to hop to a word, so it leaves that much early and lands as
+   the word is sung. lyricSync is the host's adjustment for speakers that play late. */
+const BALL_TRAVEL=0.15;
+function lyricNow(t){return t+BALL_TRAVEL+game.lyricSync;}
+function syncText(){const v=game.lyricSync;return Math.abs(v)<0.001?"as in the lyrics":v<0?(-v).toFixed(2)+" s later":v.toFixed(2)+" s earlier";}
+function renderSync(){const el=document.getElementById("sync-val");if(el)el.textContent=syncText();}
+function nudgeSync(d){
+  game.lyricSync=Math.max(-3,Math.min(3,Math.round((game.lyricSync+d)*100)/100));
+  saveSettings();renderSync();
+  if(game.phase==="challenge")toast("🎤 Lyrics timing: "+syncText());
+}
+/* ⚙ Stop the singer earlier: songs that stop by themselves stop this much sooner (the reveal starts there too) */
+const STOP_EARLY_MAX=1.5;
+function stopEarlyText(){const v=game.stopEarly||0;return v<0.05?"as found":v.toFixed(1)+" s earlier";}
+function renderStopEarly(){const el=document.getElementById("stop-early-val");if(el)el.textContent=stopEarlyText();}
+function nudgeStopEarly(d){
+  game.stopEarly=Math.max(0,Math.min(STOP_EARLY_MAX,Math.round(((game.stopEarly||0)+d)*10)/10));
+  saveSettings();renderStopEarly();
+}
+/* where a song that stops by itself really stops: its FREEZE, moved sooner by the ⚙ setting */
+function stopTime(start,freeze){const f=Number(freeze);return Math.min(f,Math.max((Number(start)||0)+0.3,f-(game.stopEarly||0)));}
+/* Setlist songs: borrow each word's real time from the song's lyrics so the ball follows the
+   singer instead of moving at an even pace. null when the typed words don't match the lyrics. */
+function timesFromLyrics(ch,doc){
+  const flat=doc.lines.flatMap(l=>l.words),n=GSMedia.normWord,words=ch.words.map(n),fb=ch.firstBlank;
+  const k=GSMedia.wordAtCue(flat.map(w=>w.t0),ch.freeze),a=k-fb;
+  if(a>=0&&a+words.length<=flat.length&&words.every((w,i)=>w===n(flat[a+i].w)))return flat.slice(a,a+words.length).map(w=>w.t0);
+  // The words differ a little: the lyrics were ✏ fixed after the fields were filled in (a word
+  // split or deleted), or some were typed by hand. Line them up on each side of the FREEZE.
+  const pos=new Array(words.length).fill(-1);
+  const align=(ti,di)=>{                       // longest common run of words, from the FREEZE outwards
+    const A=ti.length,B=di.length,L=[...Array(A+1)].map(()=>new Array(B+1).fill(0));
+    for(let i=A-1;i>=0;i--)for(let j=B-1;j>=0;j--)L[i][j]=words[ti[i]]===n(flat[di[j]].w)?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+    for(let i=0,j=0;i<A&&j<B;){
+      if(words[ti[i]]===n(flat[di[j]].w)){pos[ti[i]]=di[j];i++;j++;}
+      else if(L[i+1][j]>=L[i][j+1])i++;else j++;
+    }
+  };
+  const seq=(x,y)=>Array.from({length:Math.max(0,y-x)},(_,i)=>x+i),run=(x,y)=>seq(Math.max(0,x),Math.min(flat.length,y));
+  align(seq(0,fb).reverse(),run(k-fb-6,k).reverse());   // the words sung before the stop, backwards from it
+  align(seq(fb,words.length),run(k,k+words.length-fb+6)); // the hidden words, from the stop on
+  if(pos.filter(p=>p>=0).length<words.length*0.6)return null;
+  // a word not found takes its place between the found ones
+  return pos.map((p,i)=>{
+    if(p>=0)return flat[p].t0;
+    let b=i-1;while(b>=0&&pos[b]<0)b--;
+    let c=i+1;while(c<pos.length&&pos[c]<0)c++;
+    if(b>=0&&c<pos.length){
+      if(pos[c]-pos[b]===c-b)return flat[pos[b]+i-b].t0;        // same number of words between: one for one
+      const tb=flat[pos[b]].t0,tc=flat[pos[c]].t0;return tb+(tc-tb)*(i-b)/(c-b);
+    }
+    if(b>=0)return flat[Math.min(flat.length-1,pos[b]+i-b)].t0;
+    return flat[Math.max(0,pos[c]-(c-i))].t0;
+  });
+}
+/* the line a time belongs to: the line of the word sung then, else the last line started by then */
+function lineAt(doc,t){
+  const L=doc.lines;let k=L.findIndex(l=>l.words.some(w=>Math.abs(w.t0-t)<1e-4));
+  if(k<0){k=0;L.forEach((l,i)=>{if(l.t0<=t)k=i;});}
+  return k;
+}
+/* Light up the word being sung right now (times = each shown word's start in the song). */
+function followWords(times,t){
+  let i=-1;const now=lyricNow(t);times.forEach((x,k)=>{if(x!=null&&x<=now)i=k;});
+  if(i===followWords.last)return;
+  followWords.last=i;
+  const els=Karaoke.wordEls();
+  els.forEach((el,k)=>{if(k>=i)el.classList.remove("sung");});
+  if(i<0){els.forEach(el=>el.classList.remove("active"));document.getElementById("ball").classList.remove("show");return;}
+  Karaoke.highlight(i);
+}
+followWords.last=-2;
+function stopFollowing(){
+  Karaoke.wordEls().forEach(el=>el.classList.remove("active"));
+  document.getElementById("ball").classList.remove("show");
+  followWords.last=-2;
+}
+
+/* ===================================================================
+   LIVE FREEZE — songs straight from the audio folder (no typed lyrics).
+   The real recording plays; the host hits FREEZE (F / Space) the moment
+   the singer finishes a line, and the players sing what comes next.
+   Reveal plays the next few seconds of the real song.
+   =================================================================== */
+const LIVE_REVEAL=[3.5,5,8,11];             // seconds of song played on reveal: easy / medium / hard / final
+const LIVE_BLANKS=[[1,0],[2,1],[4,4],[5,7]]; // [must-sing, maybe] blanks shown per round
+const REACTION=0.25;                  // the host presses FREEZE a beat after the line ends
+const Live={
+  token:0,state:"idle",ch:null,pauseAt:0,freezeAt:0,revealEnd:0,dur:0,hasVideo:false,revealed:false,songOver:false,
+  doc:null,wordTimes:null,noLyrics:false,
+
+  set(s){this.state=s;this.controls();},
+  controls(){
+    const s=this.state,on=s==="revealing"||s==="continuing",judged=on||s==="revealed";
+    showControls({
+      back:s==="playing"||s==="ended",freeze:s==="playing",fwd:s==="playing",jump:s==="playing"||s==="ended",
+      replay:s==="frozen"||s==="revealed"||s==="continuing",resume:s==="frozen",reveal:s==="frozen",
+      stop:on,more:s==="revealed"&&!this.songOver,
+      correct:judged,wrong:judged,skip:!judged&&s!=="replaying",
+    });
+    const k=x=>`<kbd>${x}</kbd>`,st=game.stealBy!=null&&game.teams[game.stealBy];
+    document.getElementById("host-hint").innerHTML=
+      s==="playing"?`Host: press ${k("F")} or ${k("Space")} right after the singer finishes a line · ${k("←")} ${k("→")} skip 10s · ${k("J")} other part`
+      :s==="frozen"?`Host: ${k("R")} reveal · ${k("P")} replay the line · ${k("C")} resume if you froze too early`+(canSteal()?` · ${k("T")} steal`:"")
+      :judged?(st?`Host: ${k("1")} ${esc(game.teams[game.currentTeam].name)} · ${k("3")} ${esc(st.name)} stole it · ${k("2")} nobody · `:`Host: ${k("1")} correct · ${k("2")} wrong · `)
+        +(on?`${k("S")} stop the music`:this.songOver?"the song ended":`${k("M")} play on`)
+        +(this.noLyrics?` · This song has no lyrics yet, so only the singer shows the answer (make them in ⚙)`:""):"";
+  },
+  render(kind){ // "listen" | "frozen" | "reveal"
+    clearLyrics();this.wordTimes=null;
+    const wrap=document.getElementById("lyric-wrap"),r=ROUNDS[game.roundIdx];
+    wrap.style.setProperty("--rc",r.color);
+    if(kind==="listen"){
+      const d=document.createElement("div");d.className="live-notes";d.innerHTML="<span>♪</span><span>♫</span><span>♪</span><span>♫</span><span>♪</span>";
+      wrap.appendChild(d);return;
+    }
+    const lab=document.createElement("div");lab.className="live-label";
+    lab.textContent=r.range[1]===1?"SING THE MISSING WORD":`SING THE NEXT ${r.range[0]}–${r.range[1]} WORDS`;
+    wrap.appendChild(lab);
+    const [must,maybe]=LIVE_BLANKS[game.roundIdx]||[1,0];
+    for(let i=0;i<must+maybe;i++){const s=document.createElement("span");s.className="word blank live"+(i>=must?" opt":"")+(kind==="reveal"?" reveal":"");wrap.appendChild(s);}
+  },
+  freezeMsg(){const r=ROUNDS[game.roundIdx];return r.range[1]===1?"🎤 SING THE MISSING WORD!":`🎤 CONTINUE THE SONG! (${r.range[0]}–${r.range[1]} words)`;},
+  showTime(x){const m=v=>Math.floor(v/60)+":"+String(Math.floor(v%60)).padStart(2,"0");document.getElementById("ch-time").textContent=m(x)+(this.dur?" / "+m(this.dur):"");},
+  pickStart(){
+    const d=this.dur;if(!d||d<45)return 0;
+    const lo=Math.max(10,d*0.18),hi=Math.max(lo,Math.min(d*0.5,d-35));
+    return Math.round(lo+Math.random()*(hi-lo));
+  },
+
+  async start(ch,from){
+    const my=++this.token;this.ch=ch;this.revealed=false;this.songOver=false;this.doc=null;this.noLyrics=false;
+    stopTimer();Karaoke.stopSounds();SFX.stopBG();
+    this.render("listen");this.set("loading");
+    stageEl.classList.add("idle");stageEl.classList.remove("frozen");
+    setStatus("⏳ Loading the song...","listen");
+    try{
+      if(stagePlayer.src!==ch.src||!stagePlayer.ready){const info=await stagePlayer.load(ch.src);if(my!==this.token)return;this.hasVideo=!!info.hasVideo;}
+    }catch(err){if(my===this.token)this.failed(err);return;}
+    if(my!==this.token)return;
+    this.dur=stagePlayer.duration()||0;
+    markPlayed(ch.src);
+    setStageMode(this.hasVideo?"video":"singers");
+    stagePlayer.onError=err=>{if(this.ch===ch&&this.state!=="idle")this.failed(err);};
+    this.playFrom(from!=null?from:this.pickStart());
+  },
+  failed(err){
+    stagePlayer.stopWatch();this.set("error");stageEl.classList.add("idle");
+    setStatus("⚠ Couldn't play this song. Press 🔀 New Song.","freeze");toast("⚠ "+err.message);
+  },
+  playFrom(t){
+    const my=++this.token;
+    this.set("playing");this.render("listen");
+    stageEl.classList.remove("idle","frozen");
+    setStatus("🎵 Listen to the singer...","listen");
+    stagePlayer.playRange(t,null,{
+      onTick:x=>{if(my===this.token)this.showTime(x);},
+      onEnd:()=>{if(my!==this.token)return;this.set("ended");stageEl.classList.add("idle");
+        document.querySelector("#lyric-wrap .live-notes")?.classList.add("paused");
+        setStatus("The song ended. Press ⏪ or 🎲 for another part.","listen");},
+    });
+  },
+  seekBy(dt){
+    if(this.state!=="playing"&&this.state!=="ended")return;
+    this.playFrom(Math.max(0,Math.min((this.dur||1e9)-2,stagePlayer.time()+dt)));
+  },
+  jump(){if(this.state==="playing"||this.state==="ended")this.playFrom(this.pickStart());},
+  freeze(){
+    if(this.state!=="playing")return;
+    const t=stagePlayer.time();
+    this.token++;stagePlayer.stopWatch();stagePlayer.pause();
+    this.pauseAt=t;this.freezeAt=Math.max(0,t-REACTION);
+    this.set("frozen");this.render("frozen");
+    stageEl.classList.add("frozen");SFX.recordStop();
+    setStatus(this.freezeMsg(),"freeze");
+    if(game.timerOn)startTimer();
+  },
+  resume(){if(this.state==="frozen"){stopTimer();this.playFrom(this.pauseAt);}},
+  replay(){
+    if(this.state!=="frozen"&&this.state!=="revealed"&&this.state!=="continuing")return;
+    stopTimer();
+    if(this.revealed){this.playReveal(Math.max(0,this.pauseAt-8));setStatus("🔁 One more time...","listen");return;}
+    const my=++this.token;
+    this.set("replaying");stageEl.classList.remove("frozen","idle");
+    setStatus("🔁 One more time...","listen");
+    followWords.last=-2;
+    stagePlayer.playRange(Math.max(0,this.pauseAt-8),this.pauseAt,{
+      onTick:x=>{if(my===this.token)this.showTime(x);},
+      onEnd:()=>{
+        if(my!==this.token)return;
+        this.set("frozen");stageEl.classList.add("frozen");SFX.recordStop();setStatus(this.freezeMsg(),"freeze");
+        if(game.timerOn)startTimer();
+      },
+    });
+  },
+  reveal(){
+    if(this.state!=="frozen")return;
+    stopTimer();
+    this.revealed=true;this.revealEnd=this.freezeAt+(LIVE_REVEAL[game.roundIdx]||5);
+    this.render("reveal");
+    this.playReveal(this.freezeAt);
+    this.loadWords();
+  },
+  more(){if(this.state==="revealed"&&!this.songOver)this.playReveal(null);},   // keep the song going after a stop
+  /* Plays the answer with the words lit up; at the reveal end the song plays on until the host stops it. */
+  playReveal(from){
+    const my=++this.token;
+    this.songOver=false;
+    this.set("revealing");stageEl.classList.remove("frozen","idle");
+    setStatus("🎶 Here's how it goes...","win");
+    followWords.last=-2;
+    let seen=from==null;   // after a seek the reported time can lag: wait to see a time before the reveal end
+    stagePlayer.playRange(from,null,{
+      onTick:x=>{
+        if(my!==this.token)return;
+        this.showTime(x);
+        if(this.state!=="revealing")return;
+        if(x<this.revealEnd-0.15){seen=true;if(this.wordTimes)followWords(this.wordTimes,x);}
+        else if(seen){stopFollowing();this.set("continuing");}
+      },
+      onEnd:()=>{if(my===this.token){this.songOver=true;this.stopMusic();}},
+    });
+  },
+  stopMusic(){
+    if(this.state!=="revealing"&&this.state!=="continuing"&&!this.songOver)return;
+    this.token++;stagePlayer.stopWatch();stagePlayer.pause();
+    stopFollowing();this.set("revealed");stageEl.classList.add("idle");
+  },
+  /* Songs with lyrics: on reveal, show the words that come after the freeze. */
+  async loadWords(){
+    const ch=this.ch,has=ch.lyrics||(LIB.bySrc.get(ch.src)||{}).lyrics;   // only ask for lyrics the song has
+    const doc=this.doc||(has?await GSMedia.lyrics(ch.src):null);
+    if(this.ch!==ch||!this.revealed)return;
+    if(!doc){this.noLyrics=true;this.controls();return;}
+    this.doc=doc;this.showWords();
+  },
+  showWords(){
+    if(!this.doc||!this.revealed)return;
+    const all=[];this.doc.lines.forEach((l,li)=>l.words.forEach(w=>all.push({w:w.w,t0:w.t0,t1:w.t1,li})));
+    const from=this.freezeAt-0.15,to=this.revealEnd;
+    const a=all.findIndex(w=>w.t0>=from);
+    if(a<0||all[a].t0>=to)return;                       // nothing is sung there (instrumental): keep the ♪
+    let b=a;while(b+1<all.length&&all[b+1].t0<to)b++;
+    // what was sung just before the stop: the start of this line, or the line before it
+    let lead=all.slice(0,a).filter(w=>w.li===all[a].li);
+    if(!lead.length&&a>0&&from-all[a-1].t1<4)lead=all.slice(0,a).filter(w=>w.li===all[a-1].li);
+    lead=lead.slice(-10);
+    const ans=all.slice(a,b+1),must=ROUNDS[game.roundIdx].range[1];
+    const wrap=document.getElementById("lyric-wrap");
+    wrap.querySelectorAll(".word").forEach(n=>n.remove());
+    lead.forEach(w=>{const s=document.createElement("span");s.className="word sung";s.textContent=w.w;wrap.appendChild(s);});
+    ans.forEach((w,i)=>{const s=document.createElement("span");s.className=i<must?"word blank reveal":"word";s.textContent=w.w;wrap.appendChild(s);});
+    this.wordTimes=lead.concat(ans).map(w=>w.t0);
+    followWords.last=-2;
+  },
+  stop(){this.token++;this.state="idle";this.ch=null;document.getElementById("host-hint").innerHTML="";},
+};
+
+/* ===================================================================
+   WHEEL — spins over the categories left in this round
+   =================================================================== */
+const Wheel={
+  canvas:null,ctx:null,segments:[],angle:0,velocity:0,lastSeg:-1,onDone:null,size:380,
+  init(){this.canvas=document.getElementById("wheel-canvas");const dpr=window.devicePixelRatio||1;this.size=Math.max(220,Math.min(380,window.innerWidth-80,window.innerHeight-280));this.canvas.style.width=this.size+"px";this.canvas.style.height=this.size+"px";this.canvas.width=this.size*dpr;this.canvas.height=this.size*dpr;this.ctx=this.canvas.getContext("2d");this.ctx.setTransform(dpr,0,0,dpr,0,0);},
+  setSegments(segs){this.segments=segs;this.draw();},
+  draw(){const ctx=this.ctx,s=this.size,cx=s/2,cy=s/2,r=s/2-8;ctx.clearRect(0,0,s,s);const n=this.segments.length,slice=(Math.PI*2)/n;
+    for(let i=0;i<n;i++){const start=-Math.PI/2+i*slice+this.angle,end=start+slice;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,start,end);ctx.closePath();ctx.fillStyle=this.segments[i].color;ctx.fill();ctx.strokeStyle="rgba(255,255,255,0.3)";ctx.lineWidth=2;ctx.stroke();ctx.save();ctx.translate(cx,cy);ctx.rotate(start+slice/2);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font=`bold ${Math.max(11,Math.floor(s/28))}px Inter, sans-serif`;ctx.shadowColor="rgba(0,0,0,0.5)";ctx.shadowBlur=3;const nm=this.segments[i].name||"";ctx.fillText(nm.length>16?nm.slice(0,15)+"…":nm,r*0.6,4);ctx.restore();}
+    ctx.beginPath();ctx.arc(cx,cy,r*0.13,0,Math.PI*2);ctx.fillStyle="#1a0a3a";ctx.fill();ctx.strokeStyle="#ffd700";ctx.lineWidth=3;ctx.stroke();},
+  getWinning(){const n=this.segments.length,slice=(Math.PI*2)/n;const a=((-this.angle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);return Math.floor(a/slice)%n;},
+  spin(cb){this.onDone=cb;this.velocity=15+Math.random()*18;this.lastSeg=-1;SFX.startWheel();this._last=performance.now();requestAnimationFrame(t=>this._animate(t));},
+  _animate(ts){if(game.phase!=="spin"){SFX.stopWheel();return;}const dt=Math.min((ts-this._last)/1000,0.05);this._last=ts;this.angle+=this.velocity*dt;this.velocity*=Math.pow(0.985,dt*60);this.draw();const seg=this.getWinning();if(seg!==this.lastSeg){this.lastSeg=seg;SFX.tick();}if(this.velocity>0.08)requestAnimationFrame(t=>this._animate(t));else{SFX.stopWheel();SFX.fanfare();if(this.onDone)this.onDone(seg);}}
+};
+
+/* ===================================================================
+   SCREENS + FLOW
+   =================================================================== */
+function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active","fade-in"));const el=document.getElementById(id);el.classList.add("active");void el.offsetWidth;el.classList.add("fade-in");}
+function goHome(){Karaoke.stopAll();SFX.stopBG();if(game.phase==="setlist")Setlist.close();location.href="index.html";}
+function goWelcome(){game.phase="welcome";SFX.stopBG();Karaoke.stopAll();refreshSetlistSummary();showScreen("welcome");}
+function goSetup(){SFX.init();SFX.resume();game.phase="setup";showScreen("setup");renderTeamList();document.getElementById("team-input").focus();}
+
+function addTeam(){const inp=document.getElementById("team-input"),name=inp.value.trim();if(!name||game.teams.length>=8)return;if(game.teams.some(t=>t.name.toLowerCase()===name.toLowerCase()))return;game.teams.push({name,score:0,color:TEAM_COLORS[game.teams.length%TEAM_COLORS.length]});inp.value="";inp.focus();renderTeamList();}
+function removeTeam(i){game.teams.splice(i,1);game.teams.forEach((t,idx)=>t.color=TEAM_COLORS[idx%TEAM_COLORS.length]);renderTeamList();}
+function renderTeamList(){document.getElementById("team-list").innerHTML=game.teams.map((t,i)=>`<div class="team-chip"><span class="team-dot" style="background:${t.color}"></span><span>${esc(t.name)}</span><button class="remove" onclick="removeTeam(${i})" aria-label="Remove team">✕</button></div>`).join("");document.getElementById("start-btn").disabled=game.teams.length<2;}
+
+async function startGame(){
+  if(game.teams.length<2){goSetup();return;}
+  SFX.init();SFX.resume();
+  await loadLibrary(true);   // picks up songs added since the page opened
+  if(!Setlist.list.some(isPlayable)&&!libSongs().length){
+    toast(game.useLibrary&&LIB.error?LIB.error:"No songs to play. Put songs in GameShows/audio (one folder per category, e.g. Love Ballads), or prepare some in the Setlist.");
+    openSettings();return;
+  }
+  game.roundIdx=0;game.used.clear();game.teams.forEach(t=>t.score=0);
+  showRoundIntro();
+}
+function showRoundIntro(){
+  // skip rounds that have no songs left
+  while(game.roundIdx<=lastRound()&&!poolFor(game.roundIdx).length){
+    toast(`Round ${ROUNDS[game.roundIdx].n} (${ROUNDS[game.roundIdx].label}) has no songs left, so it's skipped.`);
+    game.roundIdx++;
+  }
+  if(game.roundIdx>lastRound()){endGame();return;}
+  const r=ROUNDS[game.roundIdx];
+  game.phase="round-intro";
+  const ri=document.getElementById("ri");ri.style.setProperty("--rc",r.color);
+  document.getElementById("ri-kicker").textContent=r.final?"🏆 THE BONUS ROUND":`ROUND ${r.n} OF 3`;
+  document.getElementById("ri-title").textContent=r.label;
+  document.getElementById("ri-desc").innerHTML=r.desc;
+  document.getElementById("ri-pts").textContent=r.final?`${r.points} points · one song per team`:`${r.points} points per song`;
+  ri.classList.remove("pop");void ri.offsetWidth;ri.classList.add("pop");
+  SFX.stopBG();showScreen("round-intro");SFX.fanfare();
+}
+function startRoundPlay(){
+  game.turnInRound=0;
+  game.currentTeam=game.roundIdx%game.teams.length; // rotate who goes first each round
+  SFX.startBG();gotoBoard();
+}
+function gotoBoard(){
+  game.phase="gameboard";
+  const r=ROUNDS[game.roundIdx],total=game.teams.length*turnsFor(game.roundIdx);
+  const badge=document.getElementById("round-badge");badge.textContent=roundName(r);badge.style.color=r.color;
+  document.getElementById("turn-meta").textContent=`Song ${Math.min(game.turnInRound+1,total)} of ${total} this round · ${r.points} pts each`;
+  const team=game.teams[game.currentTeam];
+  const tt=document.getElementById("turn-team");tt.textContent=team.name;tt.style.color=team.color;
+  renderScoreboard();showScreen("gameboard");
+}
+function renderScoreboard(){document.getElementById("scoreboard").innerHTML=`<div class="sb-title">Scoreboard</div>`+game.teams.map((t,i)=>`<div class="score-card${i===game.currentTeam?" current":""}"><span class="dot" style="background:${t.color}"></span><span class="name">${esc(t.name)}</span><span class="pts">${t.score}</span></div>`).join("");}
+
+/* Prepared setlist songs still unplayed in this round (lyrics + fixed freeze). */
+function preparedFor(ri){
+  const r=ROUNDS[ri];
+  return Setlist.list.filter(e=>Number(e.round)===r.n&&isPlayable(e)&&!game.used.has(e.id)).map(e=>{
+    const lead=W(e.lead),ans=W(e.answer),cat=CATEGORIES[Number(e.cat)]?Number(e.cat):0,c=CATEGORIES[cat],lib=songFolder(e.src);
+    // a song from the audio folder belongs to its folder's category; the Category field is for YouTube / uploads
+    return {key:e.id,title:e.title,artist:e.artist||"",year:e.year||"",cat,cover:lib&&lib.cover||"",
+      folder:lib?lib.folder:"",category:lib?lib.category:c.name,
+      badge:lib?folderStyle(lib.folder,lib.category):{name:c.name,color:c.color,emoji:c.emoji},
+      words:[...lead,...ans],firstBlank:lead.length,src:e.src||"",start:e.start,freeze:e.freeze,end:e.end};
+  });
+}
+/* The folder (category) an audio-folder song sits in: from the library, or from its path. */
+function songFolder(src){
+  if(!src||!src.startsWith("audio/"))return null;
+  const s=LIB.bySrc.get(src);if(s)return s;
+  const parts=src.split("/");if(parts.length<3)return null;
+  const f=LIB.folders.find(x=>x.folder===parts[1]);
+  return {folder:parts[1],category:f?f.label:parts[1].trim(),cover:""};
+}
+/* Audio-folder songs not yet played this game (live freeze). Folder = category. */
+function autoFor(){
+  return libSongs().filter(s=>!game.used.has(s.id)).map(s=>({key:s.id,auto:true,title:s.title,artist:s.artist,year:s.year||"",
+    src:s.src,cover:s.cover,folder:s.folder,category:s.category,lyrics:s.lyrics,badge:folderStyle(s.folder,s.category)}));
+}
+/* A round plays its prepared songs first, then songs from the audio folder. */
+function poolFor(ri){const p=preparedFor(ri);return p.length?p:autoFor();}
+
+/* The wheel spins over the categories: each song's folder in the audio folder (the
+   Category field only for YouTube / uploaded setlist songs). With only one category,
+   it spins over up to 8 artists instead. */
+function segOf(c,mode){
+  if(mode==="artist")return "art:"+GSMedia.normTitle(c.artist||"?");
+  return c.folder?"dir:"+c.folder:"cat:"+c.cat;
+}
+function buildWheel(pool){
+  const mode=new Set(pool.map(c=>segOf(c,"dir"))).size>=2?"dir":"artist";
+  const m=new Map();
+  pool.forEach(c=>{
+    const k=segOf(c,mode);if(m.has(k))return;
+    m.set(k,mode==="artist"?{key:k,name:c.artist||"Mystery artist",emoji:"🎤"}:{key:k,...c.badge});
+  });
+  let segs=[...m.values()];
+  const cap=mode==="artist"?8:12;
+  segs=segs.length>cap?GSMedia.shuffle(segs).slice(0,cap):segs.sort((a,b)=>a.name.localeCompare(b.name));
+  if(mode==="artist")segs.forEach((s,i)=>s.color=SEG_COLORS[i%SEG_COLORS.length]);
+  return {mode,segs};
+}
+
+function beginSpin(){
+  const pool=poolFor(game.roundIdx);
+  if(!pool.length){toast("No songs left for this round — moving on.");endRound();return;}
+  const w=buildWheel(pool);
+  game.segMode=w.mode;game.wheelSegs=w.segs;game.currentSeg=null;
+  game.phase="spin";
+  Wheel.init();Wheel.setSegments(game.wheelSegs);
+  document.getElementById("wheel-title").textContent=`🎡 ${game.teams[game.currentTeam].name}, spin for ${w.mode==="artist"?"an artist":"a category"}!`;
+  document.getElementById("wheel-result").classList.remove("show");
+  document.getElementById("wheel-actions").classList.remove("show");
+  SFX.stopBG();showScreen("wheel-screen");
+  setTimeout(()=>{if(game.phase!=="spin")return;SFX.resume();Wheel.spin(onWheelDone);},500);
+}
+function onWheelDone(segIdx){
+  const seg=game.currentSeg=game.wheelSegs[segIdx];
+  const res=document.getElementById("wheel-result");res.textContent=seg.emoji+" "+seg.name;res.classList.add("show");
+  document.getElementById("wheel-actions").classList.add("show");
+}
+
+function pickChallenge(){
+  const r=ROUNDS[game.roundIdx];
+  let pool=poolFor(game.roundIdx).filter(c=>game.currentSeg&&segOf(c,game.segMode)===game.currentSeg.key);
+  if(!pool.length)pool=poolFor(game.roundIdx);
+  if(!pool.length){toast("No songs left for this round — moving on.");endRound();return;}
+  const fresh=pool.filter(c=>!c.src||!playedTonight.has(c.src));   // not sung earlier tonight
+  const from=fresh.length?fresh:pool,ch=from[Math.floor(Math.random()*from.length)];
+  game.used.add(ch.key);game.current=ch;game.phase="challenge";clearSteal();
+
+  const b=ch.badge,catEl=document.getElementById("ch-cat");catEl.textContent=b.emoji+" "+b.name;catEl.style.borderColor=b.color;catEl.style.color=b.color;
+  const rEl=document.getElementById("ch-round");rEl.textContent=roundName(r);rEl.style.borderColor=r.color;rEl.style.color=r.color;
+  document.getElementById("ch-pts").textContent=r.points+" pts";
+  document.getElementById("ch-title").textContent=ch.title;
+  document.getElementById("ch-artist").textContent=ch.artist;
+  document.getElementById("ch-year").textContent=ch.year||"";
+  document.getElementById("ch-time").textContent="";
+  const cov=document.getElementById("ch-cover");
+  if(ch.cover){cov.hidden=false;cov.src=ch.cover;}else{cov.hidden=true;cov.removeAttribute("src");}
+  stopTimer();
+
+  if(ch.auto){
+    Live.render("listen");
+    stageEl.classList.add("idle");stageEl.classList.remove("frozen");setStageMode("singers");
+    setStatus("🎧 Get ready...","listen");
+    showControls({skip:true});
+    showScreen("challenge");
+    setTimeout(()=>{
+      if(game.current!==ch||game.phase!=="challenge")return;
+      if(ch.lyrics&&game.useLyrics&&!StopMarks.off(ch.src))startLyricSong(ch);else Live.start(ch);   // 🚫 in Check the stops: host freezes
+    },700);
+    return;
+  }
+  Karaoke.build(ch);
+  stageEl.classList.add("idle");stageEl.classList.remove("frozen");
+  setStageMode(game.realAudio&&hasRealCue(ch)&&GSMedia.parseSource(ch.src).type==="youtube"?"video":"singers");
+  setStatus("🎧 Get ready...","listen");
+  showControls({replay:false,reveal:false,correct:false,wrong:false,skip:true});
+  showScreen("challenge");
+  setTimeout(()=>{if(game.current===ch&&game.phase==="challenge")Karaoke.play();},700);
+}
+
+function replaySong(){stopTimer();if(isLive(game.current))Live.replay();else Karaoke.play(true);}   // 🔁 just the line before the stop
+function revealAnswer(){
+  if(isLive(game.current)){Live.reveal();return;}
+  if(!Karaoke.frozen&&!Karaoke.revealed)return;
+  stopTimer();const on=Karaoke.reveal();
+  setStatus("🎶 "+Karaoke.answerText(),"win");
+  showControls({replay:true,reveal:false,stop:on,correct:true,wrong:true,skip:false});
+  SFX.fanfare();
+}
+function markCorrect(){const team=game.teams[game.currentTeam];const pts=ROUNDS[game.roundIdx].points;team.score+=pts;SFX.correct();showFloatScore("+"+pts,"var(--green)");endTurn(1200);}
+function markWrong(){SFX.wrong();showFloatScore("0","var(--red)");endTurn(1000);}
+function newSong(){stopTimer();Karaoke.stopAll();clearSteal();beginSpin();}
+
+/* === 🔁 STEAL (⚙): before the reveal, another team sings it too. After the reveal the host
+   picks who got it: the team whose turn it is (full points), else the stealing team (half). === */
+const stealPoints=()=>Math.round(ROUNDS[game.roundIdx].points/2);
+const canSteal=()=>game.stealOn&&game.stealBy==null&&game.teams.length>1;
+function startSteal(){
+  if(game.phase!=="challenge"||!canSteal()||!isShown("btn-steal"))return;
+  const others=game.teams.map((t,i)=>i).filter(i=>i!==game.currentTeam);
+  if(others.length===1){setSteal(others[0]);return;}
+  const box=document.getElementById("steal-pick");
+  box.innerHTML=`<span class="steal-q">Which team steals?</span>`+others.map(i=>{const t=game.teams[i];
+    return `<button class="btn btn-outline btn-sm" style="border-color:${t.color};color:${t.color}" onclick="setSteal(${i})">${esc(t.name)}</button>`;}).join("")+
+    `<button class="btn btn-outline btn-sm" onclick="closeStealPick()">Cancel</button>`;
+  box.hidden=false;
+  box.querySelector("button").focus();
+}
+function closeStealPick(){const p=document.getElementById("steal-pick");p.hidden=true;p.innerHTML="";}
+function setSteal(i){
+  closeStealPick();
+  if(game.phase!=="challenge"||!canSteal()||!game.teams[i]||i===game.currentTeam)return;
+  game.stealBy=i;
+  const t=game.teams[i],b=document.getElementById("ch-steal");
+  b.textContent=`🔁 STEAL: ${t.name} · ${stealPoints()} pts`;b.style.color=t.color;b.style.borderColor=t.color;b.hidden=false;
+  document.getElementById("btn-steal").style.display="none";
+  setStatus(`🔁 ${t.name.toUpperCase()}, STEAL IT!`,"freeze");
+  SFX.recordStop();
+  if(isLive(game.current))Live.controls();
+  if(game.timerOn)startTimer();
+}
+function clearSteal(){
+  game.stealBy=null;closeStealPick();
+  const b=document.getElementById("ch-steal");if(b)b.hidden=true;
+  document.getElementById("btn-correct").textContent="✓ Correct!";document.getElementById("btn-wrong").textContent="✗ Wrong!";
+}
+function markStolen(){
+  if(game.stealBy==null)return;
+  const t=game.teams[game.stealBy],pts=stealPoints();
+  t.score+=pts;SFX.correct();showFloatScore(`+${pts} 🔁`,t.color);endTurn(1200);
+}
+/* After the reveal the song keeps playing until the host stops it (or the turn ends). */
+function stopMusic(){if(isLive(game.current))Live.stopMusic();else Karaoke.stopMusic();}
+function endTurn(delay){
+  Live.token++;Karaoke.token++;   // the song plays out the score pop, but can't bring the buttons back
+  showControls({replay:false,reveal:false,correct:false,wrong:false,skip:false});
+  setTimeout(()=>{
+    stopTimer();Karaoke.stopAll();clearSteal();
+    game.turnInRound++;
+    if(game.turnInRound>=game.teams.length*turnsFor(game.roundIdx)){endRound();return;}
+    game.currentTeam=(game.currentTeam+1)%game.teams.length;
+    SFX.startBG();gotoBoard();
+  },delay);
+}
+function endRound(){
+  Karaoke.stopAll();stopTimer();clearSteal();
+  if(game.roundIdx<lastRound()){game.roundIdx++;showRoundIntro();}
+  else endGame();
+}
+function skipRound(){if(confirm("Skip the rest of this round?"))endRound();}
+function backToBoard(){Karaoke.stopAll();stopTimer();clearSteal();SFX.stopWheel();SFX.startBG();gotoBoard();}
+
+function endGame(){
+  SFX.stopBG();Karaoke.stopAll();stopTimer();game.phase="results";
+  const sorted=[...game.teams].sort((a,b)=>b.score-a.score);
+  document.getElementById("podium").innerHTML=sorted.map((t,i)=>{const medal=["🥇","🥈","🥉"][i]||"";return `<div class="podium-card${i===0?" winner":""}"><span class="rank">${medal||(i+1)}</span><span class="podium-name" style="color:${t.color}">${esc(t.name)}</span><span class="podium-score">${t.score}</span>${i===0?"<span>🏆</span>":""}</div>`;}).join("");
+  showScreen("results");if(sorted[0]&&sorted[0].score>0)fireConfetti();
+}
+
+/* ===================================================================
+   🔎 CHECK THE STOPS — before the party, listen to where the singer stops in the songs
+   with lyrics. Stops marked ✗ (the hidden word is heard, or a strange spot) are never
+   used; stops marked ✓ are used first. 🚫 = don't use the song's lyrics: the host presses
+   FREEZE. A misheard word can be fixed with a click (saved in the song's lyrics file).
+   Kept in this browser: {src: {off, marks: {stopKey: "good"|"bad"}}}
+   =================================================================== */
+const STOPS_KEY="gs.singingbee.stops.v1";
+const StopMarks={
+  data:null,
+  all(){
+    if(!this.data){try{const d=JSON.parse(localStorage.getItem(STOPS_KEY)||"{}");this.data=d&&typeof d==="object"&&!Array.isArray(d)?d:{};}catch(e){this.data={};}}
+    return this.data;
+  },
+  save(){try{localStorage.setItem(STOPS_KEY,JSON.stringify(this.data));}catch(e){}},
+  song(src){return (src&&this.all()[src])||null;},
+  off(src){const s=this.song(src);return !!(s&&s.off);},
+  marks(src){const s=this.song(src);return (s&&s.marks)||{};},
+  edit(src,fn){
+    const d=this.all(),s=d[src]||{marks:{}};s.marks=s.marks||{};fn(s);
+    if(!s.off&&!Object.keys(s.marks).length)delete d[src];else d[src]=s;
+    this.save();
+  },
+  setMark(src,key,v){this.edit(src,s=>{if(v)s.marks[key]=v;else delete s.marks[key];});},
+  setOff(src,on){this.edit(src,s=>{s.off=!!on;});},
+};
+const Checker={
+  isOpen:false,player:null,src:null,doc:null,loading:false,where:null,ri:0,every:false,cur:0,rows:[],token:0,playing:null,fixing:null,
+  el:id=>document.getElementById(id),
+  open(){
+    closeSettings();Karaoke.stopAll();SFX.stopBG();
+    if(!this.player)this.player=new GSMedia.Player(this.el("chk-media"),{controls:false});
+    if(!this.bound){this.bound=true;this.el("checker").addEventListener("click",e=>this.click(e));}
+    this.isOpen=true;this.el("checker").hidden=false;
+    this.renderSongs();this.renderDetail();
+    this.el("chk-find").focus();
+    if(!LIB.loaded)loadLibrary(true).then(()=>{if(this.isOpen)this.renderSongs();});
+  },
+  close(){
+    this.stop();this.closeFix();this.isOpen=false;this.el("checker").hidden=true;
+    if(game.phase==="gameboard")SFX.startBG();
+  },
+  songs(){
+    const q=GSMedia.normTitle(this.el("chk-find").value);
+    return LIB.all.filter(s=>s.lyrics&&(!q||GSMedia.normTitle(s.title+" "+s.artist).includes(q)))
+      .sort((a,b)=>a.category.localeCompare(b.category));
+  },
+  renderSongs(){
+    const box=this.el("chk-songs"),list=this.songs();
+    if(!LIB.loaded){box.innerHTML=`<p class="chk-note">Loading your songs…</p>`;return;}
+    if(!list.length){box.innerHTML=`<p class="chk-note">${LIB.all.some(s=>s.lyrics)?"No song matches.":"No songs have lyrics yet. Make them in ⚙ Settings (📝 Lyrics)."}</p>`;return;}
+    let html="",cat=null;
+    list.forEach(s=>{
+      if(s.category!==cat){cat=s.category;html+=`<div class="chk-cat">${esc(cat)}</div>`;}
+      const m=StopMarks.song(s.src),v=Object.values((m&&m.marks)||{}),g=v.filter(x=>x==="good").length,b=v.length-g;
+      html+=`<button class="chk-song${s.src===this.src?" on":""}" data-src="${escAttr(s.src)}"><span class="chk-st">${esc(s.title)}</span><span class="chk-cnt">${m&&m.off?"🚫":""}${g?`<i class="g">✓${g}</i>`:""}${b?`<i class="b">✗${b}</i>`:""}</span><span class="chk-sa">${esc(s.artist||"")}</span></button>`;
+    });
+    box.innerHTML=html;
+  },
+  async pick(src){
+    this.stop();this.closeFix();this.src=src;this.doc=null;this.cur=0;this.loading=true;
+    if(document.activeElement===this.el("chk-find"))this.el("chk-find").blur();   // the keys now work the stops
+    this.renderSongs();this.renderDetail();
+    const doc=await GSMedia.lyrics(src);
+    if(this.src===src){this.loading=false;this.setDoc(doc,true);}
+  },
+  setDoc(doc,top){
+    this.doc=doc;this.where=new Map();
+    if(doc)doc.lines.forEach((l,li)=>l.words.forEach((w,wi)=>this.where.set(w,[li,wi])));
+    this.renderDetail(top);
+  },
+  /* the stops the game picks from in this round (only the chorus with ✨ Chorus for every song) */
+  options(){
+    const doc=this.doc,all=stopOptions(doc,this.ri),hl=GSMedia.highlight(doc);
+    const hook=new Set(hl?stopOptions(doc,this.ri,hl.hook).map(o=>o.key):[]);
+    all.forEach(o=>o.chorus=hook.has(o.key));
+    const chorusOnly=game.chorusAll&&hook.size>0&&!this.every;
+    return {list:chorusOnly?all.filter(o=>o.chorus):all,all:all.length,chorus:hook.size,chorusOnly};
+  },
+  renderDetail(top){
+    const box=this.el("chk-detail");
+    if(!this.src){
+      box.innerHTML=`<div class="chk-empty">Pick a song on the left.<br><br>Press ▶ to hear the song up to the stop, as the players will. If you hear the start of the hidden words (in yellow), mark the stop <b>✗</b>. <b>🎵</b> plays the answer.<br><br>Only songs with lyrics are listed: the others are played with you pressing FREEZE.</div>`;
+      return;
+    }
+    const s=LIB.bySrc.get(this.src);
+    const head=`<div class="chk-song-h"><div><b>${esc(s?s.title:this.src)}</b> <span>${esc(s&&s.artist||"")}</span></div>`+
+      (this.doc&&this.doc.handFixed?`<button class="btn btn-outline btn-sm" data-a="undo" title="Go back to the lyrics as Whisper made them">↩ Undo my fixes</button>`:"")+
+      `<label class="chk-off"><input type="checkbox" data-a="off"${StopMarks.off(this.src)?" checked":""}> 🚫 Don't use the lyrics (you press FREEZE)</label></div>`;
+    if(!this.doc){box.innerHTML=head+`<div class="chk-empty">${this.loading?"Loading the lyrics…":"This song has no lyrics yet."}</div>`;return;}
+    const o=this.options(),marks=StopMarks.marks(this.src),old=box.querySelector(".chk-rows"),keep=old&&!top?old.scrollTop:0;
+    this.rows=o.list;
+    this.cur=Math.max(0,Math.min(this.cur,this.rows.length-1));
+    const tabs=ROUNDS.map((r,i)=>`<button class="chk-tab${i===this.ri?" on":""}" data-ri="${i}" style="--rc:${r.color}">${r.final?"🏆 Final":r.label[0]+r.label.slice(1).toLowerCase()} <i>${r.range[0]===r.range[1]?r.range[0]:r.range[0]+"–"+r.range[1]} word${r.range[1]>1?"s":""}</i></button>`).join("");
+    const pick=o.chorusOnly?`✨ The game stops on the chorus: <b>${o.list.length}</b> stop${o.list.length===1?"":"s"} in this round. <button class="chk-link" data-a="every">Show every line (${o.all})</button>`
+      :`<b>${o.list.length}</b> stop${o.list.length===1?"":"s"} the game can pick in this round.`+(game.chorusAll&&o.chorus?` <button class="chk-link" data-a="every">Only the chorus</button>`:"");
+    const note=StopMarks.off(this.src)?`<p class="chk-note bad">🚫 The game doesn't use these lyrics: this song plays with you pressing FREEZE.</p>`
+      :`<p class="chk-note">${pick}${game.stopEarly?` ▶ stops ${game.stopEarly.toFixed(1)} s earlier, as set in ⚙.`:""}${o.list.some(x=>x.cut.how==="gap")?` ≈ = a safe guess: this song has no voice file yet (Make Minus-One makes it).`:""}</p>`;
+    const rows=this.rows.length?this.rows.map((x,n)=>this.rowHtml(x,n,marks)).join("")
+      :`<div class="chk-empty">No line in this song fits this round, so the game plays it with you pressing FREEZE.</div>`;
+    box.innerHTML=head+`<div class="chk-tabs">${tabs}</div>`+note+`<div class="chk-rows" id="chk-rows">${rows}</div>`+
+      `<div class="chk-keys"><kbd>Space</kbd> play to the stop · <kbd>A</kbd> the answer · <kbd>G</kbd> good · <kbd>B</kbd> bad · <kbd>↑</kbd> <kbd>↓</kbd> other stop · click a word to fix it · <kbd>Esc</kbd> close</div>`;
+    this.el("chk-rows").scrollTop=keep;
+    this.markPlaying();
+  },
+  rowHtml(o,n,marks){
+    const m=marks[o.key]||"",lead=o.lead.slice(-10);
+    const wd=(w,cls)=>{const [li,wi]=this.where.get(w)||[];return `<span class="cw${cls}" data-li="${li}" data-wi="${wi}" data-t="${w.t0}">${esc(w.w)}</span>`;};
+    return `<div class="chk-row${m?" "+m:""}${n===this.cur?" cur":""}" data-n="${n}">`+
+      `<div class="chk-play"><button class="chk-b" data-a="play" title="Play up to the stop (Space)" aria-label="Play up to the stop">▶</button><button class="chk-b" data-a="answer" title="Hear the answer (A)" aria-label="Hear the answer">🎵</button></div>`+
+      `<div class="chk-words">${o.lead.length>lead.length?"… ":""}${lead.map(w=>wd(w,"")).join(" ")} <span class="chk-cut" title="The singer stops here">✋</span> ${o.ans.map(w=>wd(w," ans")).join(" ")}</div>`+
+      `<div class="chk-meta">${GSMedia.fmtTime(o.cut.t)}${o.chorus?" · ✨":""}${o.cut.how==="gap"?" · ≈":""}</div>`+
+      `<div class="chk-mk"><button class="chk-b g${m==="good"?" on":""}" data-a="good" title="Good stop (G)" aria-label="Good stop">✓</button><button class="chk-b b${m==="bad"?" on":""}" data-a="bad" title="Bad stop, the game won't use it (B)" aria-label="Bad stop">✗</button></div></div>`;
+  },
+  setCur(n,scroll){
+    if(!this.rows.length)return;
+    this.cur=Math.max(0,Math.min(this.rows.length-1,n));
+    document.querySelectorAll("#chk-rows .chk-row").forEach(r=>r.classList.toggle("cur",Number(r.dataset.n)===this.cur));
+    const r=document.querySelector(`#chk-rows .chk-row[data-n="${this.cur}"]`);
+    if(scroll&&r)r.scrollIntoView({block:"nearest"});
+  },
+  /* what: "lead" (up to the stop, as the players hear it) or "answer" (from the stop to the reveal end) */
+  async play(n,what){
+    const o=this.rows[n],src=this.src;if(!o||!src)return;
+    this.setCur(n);
+    const my=++this.token;
+    this.playing={n,what};this.markPlaying();
+    try{if(this.player.src!==src||!this.player.ready)await this.player.load(src);}
+    catch(err){if(my===this.token){this.playing=null;this.markPlaying();toast("⚠ "+err.message);}return;}
+    if(my!==this.token)return;
+    const p=planOf(this.doc,o),stopAt=stopTime(p.start,p.freeze);
+    const from=what==="answer"?stopAt:Math.max(p.start,stopAt-6),to=what==="answer"?Math.max(p.end,stopAt+1):stopAt;
+    this.player.playRange(from,to,{
+      onTick:t=>{if(my===this.token)this.light(n,t);},
+      onEnd:()=>{if(my!==this.token)return;this.playing=null;this.markPlaying();this.light(n,-1);},
+    });
+  },
+  stop(){
+    this.token++;
+    if(this.player){this.player.stopWatch();this.player.pause();}
+    if(this.playing){const n=this.playing.n;this.playing=null;this.markPlaying();this.light(n,-1);}
+  },
+  markPlaying(){
+    document.querySelectorAll("#chk-rows .chk-b.playing").forEach(b=>b.classList.remove("playing"));
+    const p=this.playing;if(!p)return;
+    const b=document.querySelector(`#chk-rows .chk-row[data-n="${p.n}"] [data-a="${p.what==="answer"?"answer":"play"}"]`);
+    if(b)b.classList.add("playing");
+  },
+  light(n,t){
+    const row=document.querySelector(`#chk-rows .chk-row[data-n="${n}"]`);if(!row)return;
+    const els=[...row.querySelectorAll(".cw")];let k=-1;
+    if(t>=0)els.forEach((el,i)=>{if(Number(el.dataset.t)<=t+0.05)k=i;});
+    els.forEach((el,i)=>el.classList.toggle("now",i===k));
+  },
+  mark(n,v,next){
+    const o=this.rows[n];if(!o)return;
+    const was=StopMarks.marks(this.src)[o.key];
+    StopMarks.setMark(this.src,o.key,was===v?null:v);
+    if(next&&was!==v)this.cur=Math.min(this.rows.length-1,n+1);
+    this.stop();this.renderDetail();this.renderSongs();
+    if(next)this.setCur(this.cur,true);
+  },
+  /* ✏ a click on a word: change it (several words share its time) or delete it */
+  openFix(span){
+    this.closeFix();
+    const li=Number(span.dataset.li),wi=Number(span.dataset.wi),w=this.doc&&this.doc.lines[li]&&this.doc.lines[li].words[wi];
+    if(!w)return;
+    const rows=this.el("chk-rows"),f=document.createElement("div");
+    f.className="chk-fix";
+    f.innerHTML=`<div class="chk-fix-h">✏ Fix “${esc(w.w)}” · ${GSMedia.fmtTime(w.t0)}</div>
+      <input class="chk-fixin" maxlength="80" value="${escAttr(w.w)}" aria-label="The word as it's sung" spellcheck="false">
+      <div class="chk-fix-h">Type it as it's sung. Several words share its time.</div>
+      <div class="chk-fix-btns"><button class="btn btn-gold" data-fx="edit">Save</button><button class="btn btn-outline" data-fx="delete">🗑 Delete</button><button class="btn btn-outline" data-fx="cancel">Cancel</button></div>`;
+    rows.appendChild(f);
+    const r=span.getBoundingClientRect(),br=rows.getBoundingClientRect();
+    f.style.top=(r.bottom-br.top+rows.scrollTop+4)+"px";
+    f.style.left=Math.max(4,Math.min(r.left-br.left,rows.clientWidth-f.offsetWidth-4))+"px";
+    this.fixing={el:f,li,wi};
+    const inp=f.querySelector("input");inp.focus();inp.select();
+  },
+  closeFix(){if(this.fixing){this.fixing.el.remove();this.fixing=null;}},
+  async saveFix(op){
+    const f=this.fixing;if(!f)return;
+    if(op==="cancel"){this.closeFix();return;}
+    const w=this.doc.lines[f.li].words[f.wi],src=this.src;
+    const text=op==="delete"?"":f.el.querySelector("input").value.trim().replace(/\s+/g," ");
+    if(op==="edit"&&text===w.w){this.closeFix();return;}
+    if(op==="edit"&&!/[\p{L}\p{N}]/u.test(text)){toast("Type the word as it's sung, or press 🗑 Delete.");return;}
+    f.el.querySelectorAll("button,input").forEach(x=>x.disabled=true);
+    this.stop();
+    try{
+      const doc=await GSMedia.fixLyrics(src,{op,line:f.li,word:f.wi,text});
+      this.closeFix();
+      if(this.src===src)this.setDoc(doc);
+      toast(op==="delete"?"🗑 Word deleted from the lyrics.":"✏ Lyrics fixed.");
+    }catch(err){
+      this.closeFix();toast("⚠ "+err.message);
+      if(this.src===src)this.setDoc(await GSMedia.lyrics(src));
+    }
+  },
+  async undoFixes(){
+    const src=this.src;
+    if(!src||!confirm("Undo every fix you made to this song's lyrics, and go back to the lyrics as Whisper made them?"))return;
+    this.stop();
+    try{const doc=await GSMedia.fixLyrics(src,{op:"restore"});if(this.src===src)this.setDoc(doc);toast("↩ The lyrics are back as Whisper made them.");}
+    catch(err){toast("⚠ "+err.message);}
+  },
+  click(e){
+    const t=e.target;
+    const fx=t.closest("[data-fx]");if(fx){this.saveFix(fx.dataset.fx);return;}
+    if(t.closest(".chk-fix"))return;
+    if(this.fixing){this.closeFix();if(!t.closest(".cw"))return;}
+    const song=t.closest("[data-src]");if(song){this.pick(song.dataset.src);return;}
+    const tab=t.closest("[data-ri]");if(tab){this.ri=Number(tab.dataset.ri);this.cur=0;this.stop();this.renderDetail(true);return;}
+    const w=t.closest(".cw");if(w){this.openFix(w);return;}
+    const a=t.closest("[data-a]"),row=t.closest(".chk-row"),n=row?Number(row.dataset.n):-1;
+    if(a){
+      const act=a.dataset.a;
+      if(a.tagName==="BUTTON")a.blur();
+      if(act==="off"){StopMarks.setOff(this.src,a.checked);this.stop();this.renderDetail();this.renderSongs();return;}
+      if(act==="every"){this.every=!this.every;this.cur=0;this.stop();this.renderDetail(true);return;}
+      if(act==="undo")return this.undoFixes();
+      if(act==="play"||act==="answer"){const p=this.playing;if(p&&p.n===n&&p.what===(act==="play"?"lead":"answer"))this.stop();else this.play(n,act==="play"?"lead":"answer");return;}
+      if(act==="good"||act==="bad")return this.mark(n,act);
+    }
+    if(row)this.setCur(n);
+  },
+  key(e){
+    const tag=(e.target.tagName||"").toLowerCase();
+    if(e.key==="Escape"){e.preventDefault();if(this.fixing)this.closeFix();else this.close();return;}
+    if(this.fixing){if(e.key==="Enter"&&e.target.classList.contains("chk-fixin")){e.preventDefault();this.saveFix("edit");}return;}
+    if(tag==="input"||tag==="textarea"||tag==="select"||e.metaKey||e.ctrlKey||e.altKey||!this.rows.length||!this.doc)return;
+    if(e.code==="Space"){e.preventDefault();if(this.playing&&this.playing.n===this.cur)this.stop();else this.play(this.cur,"lead");}
+    else if(e.code==="KeyA")this.play(this.cur,"answer");
+    else if(e.code==="KeyG")this.mark(this.cur,"good",true);
+    else if(e.code==="KeyB")this.mark(this.cur,"bad",true);
+    else if(e.code==="ArrowDown"||e.code==="KeyJ"){e.preventDefault();this.stop();this.setCur(this.cur+1,true);}
+    else if(e.code==="ArrowUp"||e.code==="KeyK"){e.preventDefault();this.stop();this.setCur(this.cur-1,true);}
+  },
+};
+
+/* === UI helpers === */
+function setStatus(text,cls){const el=document.getElementById("ch-status");el.textContent=text;el.className="ch-status "+(cls||"");}
+const CONTROL_IDS={back:"btn-back",freeze:"btn-freeze",fwd:"btn-fwd",jump:"btn-jump",replay:"btn-replay",resume:"btn-resume",reveal:"btn-reveal",steal:"btn-steal",stop:"btn-stop",more:"btn-more",correct:"btn-correct",stolen:"btn-stolen",wrong:"btn-wrong",skip:"btn-skip"};
+function showControls(o){
+  // 🔁 Steal sits beside Reveal; once a team steals, judging names both teams
+  const st=game.stealBy!=null&&game.teams[game.stealBy];
+  o={...o,steal:!!o.reveal&&canSteal(),stolen:!!o.correct&&!!st};
+  if(!o.reveal)closeStealPick();
+  document.getElementById("btn-correct").textContent=st?"✓ "+game.teams[game.currentTeam].name:"✓ Correct!";
+  document.getElementById("btn-wrong").textContent=st?"✗ Nobody":"✗ Wrong!";
+  if(st)document.getElementById("btn-stolen").textContent=`✓ ${st.name} stole it (+${stealPoints()})`;
+  Object.entries(CONTROL_IDS).forEach(([k,id])=>document.getElementById(id).style.display=o[k]?"":"none");
+  const lm=game.current&&game.current.lyricMode&&!o.correct;   // lyric songs: host can take over
+  document.getElementById("btn-livemode").style.display=lm?"":"none";
+}
+function isShown(id){return document.getElementById(id).style.display!=="none";}
+let toastT=null;
+function toast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),6000);}
+
+/* === TIMER === */
+function startTimer(){stopTimer();const bar=document.getElementById("timer-bar"),fill=document.getElementById("timer-fill");bar.style.display="";fill.style.width="100%";fill.classList.remove("warn");let left=game.timerDur;game.timerInterval=setInterval(()=>{left--;fill.style.width=(left/game.timerDur*100)+"%";if(left<=5){fill.classList.add("warn");SFX.tick();}if(left<=0){stopTimer();revealAnswer();}},1000);}
+function stopTimer(){if(game.timerInterval){clearInterval(game.timerInterval);game.timerInterval=null;}document.getElementById("timer-bar").style.display="none";}
+
+/* === SETTINGS === */
+function openSettings(){renderArtistList();document.getElementById("settings-overlay").classList.add("active");loadLibrary(true);lyricsPanel.refresh();}
+function closeSettings(){document.getElementById("settings-overlay").classList.remove("active");refreshSetlistSummary();}
+function toggleSound(){game.soundOn=!game.soundOn;document.getElementById("sound-btn").textContent=game.soundOn?"🔊":"🔇";document.getElementById("toggle-sound").classList.toggle("on",game.soundOn);if(game.soundOn){SFX.init();SFX.resume();}else{SFX.stopBG();Karaoke.stopSounds();}}
+/* one switch for the chorus, here and in the setlist */
+function setChorusAll(on){
+  game.chorusAll=!!on;document.getElementById("toggle-chorus").classList.toggle("on",game.chorusAll);
+  saveSettings();Setlist.chorusChanged();
+}
+function toggleSetting(key,btnId){game[key]=!game[key];document.getElementById(btnId).classList.toggle("on",game[key]);saveSettings();refreshSetlistSummary();syncFinalStrip();}
+function syncFinalStrip(){document.getElementById("strip-final").hidden=!game.finalRound;}
+
+/* === EFFECTS === */
+function showFloatScore(text,color){const el=document.createElement("div");el.className="float-score";el.textContent=text;el.style.color=color;el.style.left="50%";el.style.top="50%";document.body.appendChild(el);setTimeout(()=>el.remove(),1400);}
+function initParticles(){const c=document.getElementById("particles"),ctx=c.getContext("2d");let w,h;const dots=[];function resize(){w=c.width=window.innerWidth;h=c.height=window.innerHeight;}resize();window.addEventListener("resize",resize);for(let i=0;i<60;i++)dots.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5+0.5,dx:(Math.random()-0.5)*0.3,dy:(Math.random()-0.5)*0.3,a:Math.random()*0.4+0.1});(function draw(){ctx.clearRect(0,0,w,h);for(const d of dots){d.x+=d.dx;d.y+=d.dy;if(d.x<0)d.x=w;if(d.x>w)d.x=0;if(d.y<0)d.y=h;if(d.y>h)d.y=0;ctx.beginPath();ctx.arc(d.x,d.y,d.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,215,0,${d.a})`;ctx.fill();}requestAnimationFrame(draw);})();}
+function fireConfetti(){const c=document.getElementById("confetti-canvas"),ctx=c.getContext("2d");c.width=window.innerWidth;c.height=window.innerHeight;const colors=["#ffd700","#ff2d7b","#00e5ff","#00ff88","#ff4455","#9b59b6","#ff69b4"],pieces=[];for(let i=0;i<160;i++)pieces.push({x:Math.random()*c.width,y:Math.random()*-c.height,w:Math.random()*10+4,h:Math.random()*6+3,color:colors[Math.floor(Math.random()*colors.length)],vy:Math.random()*3+2,vx:(Math.random()-0.5)*3,rot:Math.random()*360,vr:(Math.random()-0.5)*10});let frames=0;(function draw(){ctx.clearRect(0,0,c.width,c.height);for(const p of pieces){p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.vy+=0.04;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot*Math.PI/180);ctx.fillStyle=p.color;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();}frames++;if(frames<300)requestAnimationFrame(draw);else ctx.clearRect(0,0,c.width,c.height);})();}
+
+/* === KEYBOARD (host) === */
+document.addEventListener("keydown",e=>{
+  if(Checker.isOpen){Checker.key(e);return;}
+  const tag=(e.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="select"||tag==="textarea"||game.phase==="setlist")return;
+  SFX.resume();
+  if(e.code==="BracketLeft"||e.code==="BracketRight"){nudgeSync(e.code==="BracketRight"?0.05:-0.05);return;}
+  if(game.phase==="round-intro"&&(e.code==="Enter"||e.code==="Space")){e.preventDefault();startRoundPlay();return;}
+  if(game.phase==="gameboard"&&e.code==="Space"){e.preventDefault();beginSpin();return;}
+  if(game.phase==="spin"&&e.code==="Enter"&&document.getElementById("wheel-actions").classList.contains("show")){pickChallenge();return;}
+  if(game.phase==="challenge"&&e.code==="KeyL"&&isShown("btn-livemode")){switchToLive();return;}
+  if(game.phase==="challenge"&&isLive(game.current)){
+    if((e.code==="KeyF"||e.code==="Space")&&!e.repeat){e.preventDefault();if(isShown("btn-freeze"))Live.freeze();else if(isShown("btn-stop"))stopMusic();return;}
+    if(e.code==="ArrowLeft"&&isShown("btn-back")){e.preventDefault();Live.seekBy(-10);return;}
+    if(e.code==="ArrowRight"&&isShown("btn-fwd")){e.preventDefault();Live.seekBy(10);return;}
+    if(e.code==="KeyJ"&&isShown("btn-jump")){Live.jump();return;}
+    if(e.code==="KeyC"&&isShown("btn-resume")){Live.resume();return;}
+    if(e.code==="KeyM"&&isShown("btn-more")){Live.more();return;}
+  }
+  if(game.phase==="challenge"){
+    if(e.code==="KeyP"&&isShown("btn-replay"))replaySong();
+    if(e.code==="KeyR"&&isShown("btn-reveal"))revealAnswer();
+    if((e.code==="KeyS"||e.code==="Space")&&isShown("btn-stop")){e.preventDefault();stopMusic();}
+    if(e.code==="Digit1"&&isShown("btn-correct"))markCorrect();
+    if(e.code==="Digit2"&&isShown("btn-wrong"))markWrong();
+    if(e.code==="Digit3"&&isShown("btn-stolen"))markStolen();
+    if(e.code==="KeyT"&&isShown("btn-steal"))startSteal();
+    if(e.code==="KeyN"&&isShown("btn-skip"))newSong();
+  }
+  if(e.code==="Escape"){
+    if(document.getElementById("settings-overlay").classList.contains("active")){closeSettings();return;}
+    if(!document.getElementById("steal-pick").hidden){closeStealPick();return;}
+    if(game.phase==="challenge"||game.phase==="spin")backToBoard();
+  }
+});
+
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+function escAttr(s){return esc(s).replace(/"/g,"&quot;");}
+
+/* === INIT === */
+(function buildEq(){const eq=document.getElementById("eq");for(let i=0;i<32;i++){const s=document.createElement("span");s.style.animationDuration=(0.35+Math.random()*0.5)+"s";s.style.animationDelay=(-Math.random()*0.6)+"s";eq.appendChild(s);}})();
+loadSettings();
+initParticles();
+Setlist.init().then(refreshSetlistSummary);
+const lyricsPanel=GSMedia.lyricsPanel(document.getElementById("lyrics-panel"),()=>loadLibrary(true));
+loadLibrary();
+refreshSetlistSummary();
+</script>
+</body>
+</html>

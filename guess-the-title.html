@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Guess the Title, a party game show for Christmas 2026 inspired by the Everybody Sing jackpot round. A minus-one or karaoke track plays, teams buzz in and name the song title. Points count down from 300 to 100 as the clip plays. Wrong answers lock the team out and the music resumes. Songs come from the host's audio folder (one folder per category, e.g. Love Ballads) or YouTube links, with a setlist editor to set the clip start and end.">
+<title>Guess the Title</title>
+<script src="shared/origin.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700;900&family=Permanent+Marker&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#060a1f;--surface:#101638;--card:rgba(255,255,255,0.07);--card-border:rgba(255,255,255,0.12);
+  --fg:#eaf2ff;--fg-dim:#8391b8;--gold:#ffd700;--gold-dark:#b8960f;
+  --magenta:#ff2d7b;--cyan:#00e5ff;--green:#00ff88;--red:#ff4455;--violet:#7b2ff7;
+  --font-display:'Russo One',Impact,sans-serif;
+  --font-body:'Inter',system-ui,-apple-system,sans-serif;
+  --font-marker:'Permanent Marker',cursive;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(1100px 650px at 50% -10%,rgba(0,229,255,.22),transparent 60%),
+    radial-gradient(900px 500px at 10% 110%,rgba(123,47,247,.25),transparent 60%),
+    radial-gradient(900px 500px at 90% 110%,rgba(255,45,123,.18),transparent 60%),
+    var(--bg);
+  color:var(--fg);font-family:var(--font-body);overflow:hidden;
+  -webkit-user-select:none;user-select:none;
+}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+#beams{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.beam{position:absolute;top:-30%;left:50%;width:44vmax;height:140vmax;transform-origin:top center;clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);filter:blur(6px);mix-blend-mode:screen;animation:sweep 10s ease-in-out infinite}
+.beam.a{background:linear-gradient(to bottom,rgba(0,229,255,.22),transparent 60%);transform:translateX(-50%) rotate(-20deg)}
+.beam.b{background:linear-gradient(to bottom,rgba(255,45,123,.18),transparent 60%);transform:translateX(-50%) rotate(4deg);animation-delay:2.5s}
+.beam.c{background:linear-gradient(to bottom,rgba(123,47,247,.24),transparent 60%);transform:translateX(-50%) rotate(24deg);animation-delay:5s}
+@keyframes sweep{0%,100%{opacity:.15}50%{opacity:.5}}
+#confetti-canvas{position:fixed;inset:0;z-index:200;pointer-events:none}
+
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:1;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
+.screen.active{display:flex}
+.screen.fade-in{animation:fadeIn .45s ease forwards}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.topbar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;justify-content:space-between;align-items:center;padding:12px max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+.topbar .left,.topbar .right{display:flex;gap:8px;pointer-events:auto}
+.icon-btn{background:var(--card);border:1px solid var(--card-border);border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1.2rem;color:var(--fg)}
+.icon-btn:hover{border-color:var(--cyan)}
+
+.btn{border:none;cursor:pointer;font-family:var(--font-display);border-radius:50px;padding:14px 38px;font-size:1.1rem;transition:transform .12s,box-shadow .12s;letter-spacing:.5px;display:inline-flex;align-items:center;gap:8px;color:var(--fg)}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-gold{background:linear-gradient(180deg,#fff1a8,var(--gold),var(--gold-dark));color:#1a0a2e;box-shadow:0 4px 20px rgba(255,215,0,.35)}
+.btn-gold:hover:not(:disabled){box-shadow:0 6px 30px rgba(255,215,0,.55);transform:translateY(-2px)}
+.btn-cyan{background:var(--cyan);color:#06222b;box-shadow:0 4px 15px rgba(0,229,255,.3)}
+.btn-green{background:var(--green);color:#03210f;box-shadow:0 4px 15px rgba(0,255,136,.3)}
+.btn-red{background:var(--red);color:#fff;box-shadow:0 4px 15px rgba(255,68,85,.3)}
+.btn-outline{background:transparent;border:2px solid var(--card-border)}
+.btn-outline:hover{border-color:var(--cyan);color:var(--cyan)}
+.btn-sm{padding:10px 22px;font-size:.85rem}.btn-lg{padding:18px 54px;font-size:1.4rem}
+
+/* WELCOME */
+.hero{text-align:center;display:flex;flex-direction:column;align-items:center;position:relative;z-index:2}
+.marquee{position:relative;padding:28px 36px;border-radius:26px;background:rgba(6,10,31,.4);border:2px solid rgba(0,229,255,.28);box-shadow:0 0 60px rgba(0,229,255,.15) inset}
+.marquee::after{content:"";position:absolute;inset:0;border-radius:26px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,var(--cyan) 0 7px,transparent 7px 20px) top/100% 4px no-repeat,repeating-linear-gradient(90deg,var(--cyan) 0 7px,transparent 7px 20px) bottom/100% 4px no-repeat,repeating-linear-gradient(0deg,var(--cyan) 0 7px,transparent 7px 20px) left/4px 100% no-repeat,repeating-linear-gradient(0deg,var(--cyan) 0 7px,transparent 7px 20px) right/4px 100% no-repeat;animation:bulb 1s steps(1) infinite}
+@keyframes bulb{0%{opacity:.25}50%{opacity:.75}100%{opacity:.25}}
+.hero-icon{font-size:4rem;display:inline-block;animation:spinSlow 6s linear infinite;filter:drop-shadow(0 0 22px rgba(0,229,255,.5))}
+@keyframes spinSlow{to{transform:rotate(360deg)}}
+.game-title{font-family:var(--font-display);font-size:clamp(2.4rem,9vw,5.2rem);line-height:1.04;background:linear-gradient(180deg,#e6fdff,var(--cyan),#0a8ea3);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 28px rgba(0,229,255,.4))}
+.game-subtitle{font-family:var(--font-marker);color:var(--magenta);font-size:clamp(1rem,3vw,1.5rem);margin-top:8px}
+.game-edition{color:var(--fg-dim);font-size:.92rem;margin-top:12px;letter-spacing:2px;text-transform:uppercase}
+.welcome-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:30px}
+.welcome-hint{margin-top:16px;color:var(--fg-dim);font-size:.85rem;max-width:560px;line-height:1.5}
+.welcome-hint b{color:var(--fg)}
+.how{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}
+.how span{font-size:.78rem;padding:6px 14px;border-radius:50px;border:1px solid var(--card-border);background:var(--card)}
+
+/* SETUP */
+.setup-box{background:var(--surface);border:1px solid var(--card-border);border-radius:20px;padding:32px;width:100%;max-width:500px}
+.setup-box h2{font-family:var(--font-display);font-size:1.6rem;text-align:center;margin-bottom:6px;color:var(--cyan)}
+.setup-box .sub{text-align:center;color:var(--fg-dim);font-size:.85rem;margin-bottom:18px}
+.input-row{display:flex;gap:10px;margin-bottom:16px}
+.input-row input{flex:1;padding:12px 16px;border-radius:12px;border:2px solid var(--card-border);background:rgba(255,255,255,.05);color:var(--fg);font-family:var(--font-body);font-size:1rem;outline:none}
+.input-row input:focus{border-color:var(--cyan)}
+.team-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px;max-height:260px;overflow-y:auto}
+.team-chip{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.05);font-weight:600}
+.team-chip kbd{font-family:var(--font-display);font-size:.75rem;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.12)}
+.team-dot{width:14px;height:14px;border-radius:50%;flex-shrink:0}
+.team-chip .remove{margin-left:auto;cursor:pointer;opacity:.5;font-size:1.2rem;background:none;border:none;color:inherit}.team-chip .remove:hover{opacity:1;color:var(--red)}
+.setup-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* BOARD */
+#board{flex-direction:row;gap:24px;padding-top:64px}
+.scoreboard{width:260px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:100%}
+.sb-title{font-family:var(--font-display);font-size:.8rem;color:var(--fg-dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+.score-card{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:14px;background:var(--card);border:2px solid transparent}
+.score-card.lead{border-color:var(--gold)}
+.score-card .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.score-card .name{flex:1;font-weight:600}
+.score-card .pts{font-family:var(--font-display);color:var(--gold);font-size:1.1rem}
+.board-main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center}
+.song-badge{font-family:var(--font-display);letter-spacing:3px;color:var(--cyan);border:2px solid var(--cyan);border-radius:50px;padding:8px 22px}
+.board-lead{color:var(--fg-dim);font-size:1.05rem}
+.btn-play{font-size:1.5rem;padding:24px 64px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 4px 20px rgba(255,215,0,.35)}50%{box-shadow:0 4px 40px rgba(255,215,0,.7)}}
+.board-footer{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+
+/* PLAY */
+#play{z-index:10;justify-content:flex-start;gap:10px;padding-top:62px;overflow-y:auto;background:rgba(6,10,31,.5)}
+.pl-top{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.badge{padding:7px 18px;border-radius:50px;font-family:var(--font-display);font-size:.82rem;letter-spacing:1px;border:2px solid var(--fg-dim)}
+.badge-pts{background:var(--gold);color:#1a0a2e;border-color:var(--gold);font-size:1rem;min-width:110px;text-align:center;transition:transform .15s}
+.badge-pts.bump{transform:scale(1.12)}
+.stage{position:relative;flex-shrink:0;width:100%;max-width:720px;min-height:210px;display:flex;align-items:center;justify-content:center;border-radius:20px;border:1px solid var(--card-border);
+  background:radial-gradient(120% 90% at 50% 0%,rgba(0,229,255,.12),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(0,0,0,.25));overflow:hidden;padding:12px;transition:box-shadow .2s}
+.stage.buzzed{box-shadow:0 0 0 3px var(--buzz,var(--gold)) inset,0 0 50px var(--buzz,var(--gold))}
+.vinyl-wrap{position:relative;width:190px;height:190px}
+.vinyl{position:absolute;inset:0;border-radius:50%;background:repeating-radial-gradient(circle,#101010 0 2px,#1d1d1d 2px 4px);box-shadow:0 0 0 3px rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.6),0 0 60px rgba(0,229,255,.18);animation:spin 1.8s linear infinite;animation-play-state:paused}
+.vinyl::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 40deg,rgba(255,255,255,.08) 60deg,transparent 80deg 220deg,rgba(255,255,255,.06) 240deg,transparent 260deg)}
+.vinyl .label{position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff7ab0,var(--magenta) 55%,#8a0f44);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:1.6rem;color:#fff;box-shadow:inset 0 0 0 3px rgba(0,0,0,.25)}
+.vinyl .label::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;background:#060a1f}
+.stage.spinning .vinyl{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.eq{position:absolute;left:0;right:0;bottom:0;height:36px;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding:0 10px 4px;opacity:.6}
+.eq span{width:clamp(4px,1.3vw,8px);height:15%;background:linear-gradient(180deg,var(--cyan),var(--violet));border-radius:3px 3px 0 0;animation:eqBar .5s ease-in-out infinite;animation-play-state:paused}
+.stage.spinning .eq span{animation-play-state:running}
+@keyframes eqBar{0%,100%{height:15%}50%{height:90%}}
+.media-wrap{display:none;position:relative;width:min(100%,480px,calc((100vh - 470px)*1.78));min-width:min(100%,356px);aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.media-frame{position:absolute;inset:0}
+.media-frame iframe,.media-frame video{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.stage.video .media-wrap{display:block}
+.stage.video .disc,.stage.video .eq{display:none}
+/* album sleeve slides out next to the record when the title is revealed */
+.disc{display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.stage.show-cover .eq{opacity:.3}
+.sleeve{width:0;height:190px;flex-shrink:0;border-radius:6px;background:#111 center/cover no-repeat;position:relative;z-index:2;opacity:0;
+  box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.1);transition:width .7s cubic-bezier(.2,1.2,.4,1),margin .7s cubic-bezier(.2,1.2,.4,1),opacity .4s}
+.stage.show-cover .sleeve{width:190px;opacity:1;margin-right:-64px}
+.vinyl .label.art{background-size:cover;background-position:center;font-size:0}
+
+.title-card{position:relative;flex-shrink:0;width:100%;max-width:720px;min-height:84px;border-radius:16px;border:1px solid var(--card-border);background:var(--card);display:flex;align-items:center;justify-content:center;text-align:center;padding:12px 18px;perspective:800px}
+.tc-hidden{font-family:var(--font-display);font-size:clamp(1.6rem,5vw,2.4rem);letter-spacing:10px;color:var(--fg-dim)}
+.tc-reveal{display:none;flex-direction:column;gap:2px}
+.tc-title{font-family:var(--font-display);font-size:clamp(1.4rem,4.6vw,2.4rem);color:var(--gold);text-shadow:0 0 24px rgba(255,215,0,.5)}
+.tc-artist{font-size:1rem;color:var(--fg)}
+.title-card.revealed{border-color:var(--gold);animation:flipIn .6s cubic-bezier(.2,1.3,.4,1)}
+.title-card.revealed .tc-hidden{display:none}
+.title-card.revealed .tc-reveal{display:flex}
+@keyframes flipIn{from{transform:rotateX(90deg);opacity:0}to{transform:rotateX(0);opacity:1}}
+/* 🎤 Lyrics on screen: the line being sung (bouncing ball) and the next one; the title's words are blanks */
+.lyrics-box{display:none;position:relative;flex-shrink:0;width:100%;max-width:820px;padding:20px 18px 10px;border-radius:16px;border:1px solid var(--card-border);background:var(--card);text-align:center}
+#play.with-lyrics{gap:8px}
+#play.with-lyrics .lyrics-box{display:block}
+#play.with-lyrics .stage{min-height:0;padding:6px}
+#play.with-lyrics .vinyl-wrap{width:112px;height:112px}
+#play.with-lyrics .sleeve{height:112px}
+#play.with-lyrics .stage.show-cover .sleeve{width:112px;margin-right:-38px}
+#play.with-lyrics .eq{height:20px}
+#play.with-lyrics .title-card{min-height:58px;padding:6px 18px}
+#play.with-lyrics .tc-hidden{font-size:clamp(1.3rem,4vw,1.9rem)}
+#play.with-lyrics .tc-title{font-size:clamp(1.2rem,3.6vw,1.9rem)}
+.ly-line{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px;min-height:1.2em}
+.ly-next{margin-top:8px;opacity:.5}
+.lw{font-family:var(--font-marker);font-size:clamp(1.2rem,3.8vw,1.9rem);line-height:1.2;color:var(--fg-dim);letter-spacing:.5px;transition:color .12s,transform .12s,text-shadow .12s}
+.ly-next .lw{font-size:clamp(.95rem,2.6vw,1.3rem)}
+.lw.sung{color:var(--fg)}
+.lw.on{color:var(--cyan);transform:translateY(-3px) scale(1.1);text-shadow:0 0 16px rgba(0,229,255,.7)}
+.lw.ttl{display:inline-block;min-width:2.6em;height:1.1em;position:relative;border-bottom:3px solid var(--gold);border-radius:2px}
+.lw.ttl::after{content:"?";position:absolute;left:50%;top:0;transform:translateX(-50%);color:var(--gold);opacity:.6}
+.lw.ttl.sung::after{opacity:.95}
+.lw.ttl.on{border-bottom-color:var(--cyan)}.lw.ttl.on::after{color:var(--cyan)}
+.lw.ttl.shown{min-width:0;height:auto;padding:0 .1em;color:var(--gold);text-shadow:0 0 18px rgba(255,215,0,.6)}
+.lw.ttl.shown::after{content:none}
+.ly-ball{position:absolute;top:6px;left:0;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--cyan));box-shadow:0 0 12px var(--cyan);opacity:0;transition:left .15s cubic-bezier(.5,-0.4,.5,1.4),top .15s ease,opacity .2s}  /* .15s = LY_LEAD */
+.ly-ball.show{opacity:1}
+.hint{font-size:.9rem;color:var(--cyan);min-height:0;text-align:center}
+.status{font-family:var(--font-display);font-size:clamp(1rem,3.3vw,1.45rem);letter-spacing:.5px;text-align:center;min-height:1.6em}
+.status.play{color:var(--cyan)}.status.buzz{color:var(--gold);animation:flash .7s ease-in-out infinite}.status.bad{color:var(--red)}.status.win{color:var(--green)}
+@keyframes flash{0%,100%{opacity:1}50%{opacity:.55}}
+.clip-bar{flex-shrink:0;width:100%;max-width:520px;height:8px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}
+.clip-fill{height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));border-radius:4px}
+.buzzers{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:900px}
+.buzzer{min-width:120px;padding:12px 18px;border-radius:16px;border:3px solid var(--tc);background:color-mix(in srgb,var(--tc) 22%,transparent);color:var(--fg);font-family:var(--font-display);font-size:1rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .1s,box-shadow .15s,opacity .2s}
+.buzzer small{font-family:var(--font-body);font-size:.7rem;opacity:.75}
+.buzzer:hover:not(:disabled){box-shadow:0 0 24px var(--tc);transform:translateY(-2px)}
+.buzzer:active:not(:disabled){transform:scale(.95)}
+.buzzer:disabled{opacity:.35;cursor:not-allowed}
+.buzzer.locked{text-decoration:line-through}
+.buzzer.active{background:var(--tc);color:#0a0a0a;box-shadow:0 0 34px var(--tc);opacity:1}
+.host{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;padding-bottom:12px}
+
+/* RESULTS */
+#results{z-index:10;gap:16px}
+#results h1{font-family:var(--font-display);font-size:clamp(1.8rem,6vw,3rem);color:var(--gold);text-align:center}
+.podium{display:flex;flex-direction:column;gap:12px;width:100%;max-width:500px}
+.podium-card{display:flex;align-items:center;gap:14px;padding:16px 20px;border-radius:16px;background:var(--card);border:2px solid transparent}
+.podium-card.winner{border-color:var(--gold);background:linear-gradient(135deg,rgba(255,215,0,.12),rgba(255,215,0,.03))}
+.rank{font-family:var(--font-display);font-size:1.6rem;width:40px;text-align:center}
+.podium-name{flex:1;font-weight:700;font-size:1.1rem}.podium-score{font-family:var(--font-display);font-size:1.3rem;color:var(--gold)}
+
+#setlist{z-index:20;background:rgba(6,10,31,.97);justify-content:flex-start;padding-top:66px;overflow-y:auto}
+#setlist-root{width:100%}
+
+.settings-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:150;display:none;align-items:center;justify-content:center;padding:16px}
+.settings-overlay.active{display:flex}
+.settings-box{background:var(--surface);border:1px solid var(--card-border);border-radius:20px;padding:26px;width:100%;max-width:440px;max-height:calc(100vh - 32px);overflow-y:auto}
+.artist-list{display:flex;flex-direction:column;gap:6px;padding:2px 0 12px;max-height:200px;overflow-y:auto;border-bottom:1px solid var(--card-border)}
+.artist-list:empty{display:none}
+.artist-list.off{opacity:.4;pointer-events:none}
+.artist-opt{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05);cursor:pointer;font-weight:600;font-size:.92rem}
+.artist-opt small{margin-left:auto;color:var(--fg-dim);font-weight:400}
+.artist-opt input{accent-color:var(--cyan);width:18px;height:18px;cursor:pointer}
+.lib-note{font-size:.8rem;color:var(--fg-dim);padding:8px 0 4px;line-height:1.45}
+.lib-note.bad{color:#ffb3bd}
+.settings-box h3{font-family:var(--font-display);color:var(--cyan);margin-bottom:12px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid var(--card-border);gap:12px}
+.setting-row:last-of-type{border-bottom:none}
+.setting-sub{font-size:.75rem;color:var(--fg-dim);margin-top:2px}
+.toggle{width:48px;height:26px;border-radius:13px;background:rgba(255,255,255,.15);cursor:pointer;position:relative;border:none;flex-shrink:0}
+.toggle.on{background:var(--green)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle.on::after{transform:translateX(22px)}
+select.setting-select{padding:6px 12px;border-radius:8px;background:rgba(255,255,255,.1);border:1px solid var(--card-border);color:var(--fg);font-family:var(--font-body)}
+select.setting-select option{background:#101638}
+
+.toast{position:fixed;top:66px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:170;max-width:min(92vw,640px);background:#2a0f1a;border:1px solid rgba(255,68,85,.5);color:#ffd0d6;padding:10px 18px;border-radius:12px;font-size:.88rem;line-height:1.4;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.float-score{position:fixed;z-index:160;left:50%;top:50%;font-family:var(--font-display);font-size:2.6rem;pointer-events:none;animation:floatUp 1.3s ease-out forwards;text-shadow:0 0 20px currentColor}
+@keyframes floatUp{0%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-180%) scale(1.4)}}
+
+@media(max-width:768px){
+  #board{flex-direction:column}
+  .scoreboard{width:100%;flex-direction:row;overflow-x:auto;max-height:none}
+  .sb-title{display:none}
+  .score-card{min-width:130px;flex-shrink:0;padding:8px 12px}
+  .btn-play{font-size:1.2rem;padding:18px 40px}
+  .vinyl-wrap{width:150px;height:150px}
+  .sleeve{height:150px}.stage.show-cover .sleeve{width:150px;margin-right:-50px}
+  .buzzer{min-width:100px;padding:10px 12px}
+}
+</style>
+</head>
+<body>
+<div id="beams"><div class="beam a"></div><div class="beam b"></div><div class="beam c"></div></div>
+<canvas id="confetti-canvas"></canvas>
+<div class="toast" id="toast"></div>
+
+<div class="topbar">
+  <div class="left"><button class="icon-btn" onclick="goHome()" title="Back to the dashboard" aria-label="Back to the dashboard">🏠</button></div>
+  <div class="right">
+    <button class="icon-btn" onclick="openSettings()" title="Songs &amp; settings" aria-label="Songs and settings">⚙</button>
+    <button class="icon-btn" id="sound-btn" onclick="toggleSound()" title="Toggle sound effects" aria-label="Toggle sound effects">🔊</button>
+  </div>
+</div>
+
+<!-- WELCOME -->
+<div class="screen active" id="welcome">
+  <div class="hero">
+    <div class="marquee">
+      <span class="hero-icon">💿</span>
+      <h1 class="game-title">GUESS THE TITLE</h1>
+      <p class="game-subtitle">Minus One Edition — name that song!</p>
+      <p class="game-edition">Christmas Party Edition &bull; 2026</p>
+    </div>
+    <div class="how"><span>🎵 The music plays</span><span>🔔 Buzz in first</span><span>💰 Faster = more points (300 → 100)</span></div>
+    <div class="welcome-actions">
+      <button class="btn btn-gold btn-lg" onclick="goSetup()">START GAME</button>
+      <button class="btn btn-outline" onclick="openSettings()">⚙ Songs &amp; Settings</button>
+      <button class="btn btn-outline" onclick="openSetlist()">🎛 Setlist</button>
+    </div>
+    <p class="welcome-hint" id="setlist-summary"></p>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div class="screen" id="setup">
+  <div class="setup-box">
+    <h2>🎄 Set Up Teams</h2>
+    <p class="sub">Each team gets a buzzer key: 1, 2, 3…</p>
+    <div class="input-row">
+      <input type="text" id="team-input" placeholder="Enter team name..." maxlength="20" onkeydown="if(event.key==='Enter')addTeam()">
+      <button class="btn btn-gold btn-sm" onclick="addTeam()">Add</button>
+    </div>
+    <div class="team-list" id="team-list"></div>
+    <div class="setup-actions">
+      <button class="btn btn-outline btn-sm" onclick="goWelcome()">Back</button>
+      <button class="btn btn-gold" id="start-btn" onclick="startGame()" disabled>Start Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOARD -->
+<div class="screen" id="board">
+  <div class="scoreboard" id="scoreboard"></div>
+  <div class="board-main">
+    <div class="song-badge" id="song-badge">SONG 1 OF 10</div>
+    <p class="board-lead">Fingers on the buzzers…</p>
+    <button class="btn btn-gold btn-play" onclick="playSong()">▶ PLAY THE SONG</button>
+    <div class="board-footer">
+      <button class="btn btn-outline btn-sm" onclick="openSettings()">⚙ Settings</button>
+      <button class="btn btn-outline btn-sm" onclick="endGame()">End Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- PLAY -->
+<div class="screen" id="play">
+  <div class="pl-top">
+    <span class="badge" id="pl-count">SONG 1 / 10</span>
+    <span class="badge badge-pts" id="pl-pts">300 pts</span>
+  </div>
+  <div class="stage" id="stage">
+    <div class="disc"><div class="sleeve" id="sleeve"></div><div class="vinyl-wrap"><div class="vinyl"><div class="label" id="vinyl-label">?</div></div></div></div>
+    <div class="media-wrap"><div class="media-frame" id="media-frame"></div></div>
+    <div class="eq" id="eq"></div>
+  </div>
+  <div class="lyrics-box" id="lyrics-box"><div class="ly-ball" id="ly-ball"></div><div id="ly-lines"></div></div>
+  <div class="title-card" id="title-card">
+    <div class="tc-hidden">? ? ?</div>
+    <div class="tc-reveal"><div class="tc-title" id="tc-title"></div><div class="tc-artist" id="tc-artist"></div></div>
+  </div>
+  <div class="hint" id="hint"></div>
+  <div class="status" id="status"></div>
+  <div class="clip-bar"><div class="clip-fill" id="clip-fill"></div></div>
+  <div class="buzzers" id="buzzers"></div>
+  <div class="host">
+    <button class="btn btn-outline btn-sm" id="b-pause" onclick="pauseToggle()">⏸ Pause</button>
+    <button class="btn btn-outline btn-sm" id="b-hint" onclick="showHint()">💡 Hint</button>
+    <button class="btn btn-outline btn-sm" id="b-lyrics" onclick="toggleLyrics()">🎤 Lyrics</button>
+    <button class="btn btn-green" id="b-correct" onclick="markCorrect()">✓ Correct</button>
+    <button class="btn btn-red" id="b-wrong" onclick="markWrong()">✗ Wrong</button>
+    <button class="btn btn-cyan btn-sm" id="b-more" onclick="playMore()">▶ Play 10s more</button>
+    <button class="btn btn-gold btn-sm" id="b-reveal" onclick="reveal(false)">🎵 Reveal Title</button>
+    <button class="btn btn-gold" id="b-next" onclick="nextSong()">Next Song ▶</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="screen" id="results">
+  <h1>🏆 Final Scores 🏆</h1>
+  <div class="podium" id="podium"></div>
+  <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;justify-content:center">
+    <button class="btn btn-gold" onclick="startGame()">🔄 Play Again</button>
+    <button class="btn btn-outline" onclick="goWelcome()">Main Menu</button>
+  </div>
+</div>
+
+<!-- SETLIST -->
+<div class="screen" id="setlist"><div id="setlist-root"></div></div>
+
+<!-- SETTINGS -->
+<div class="settings-overlay" id="settings-overlay" onclick="if(event.target===this)closeSettings()">
+  <div class="settings-box" role="dialog" aria-label="Game settings">
+    <h3>⚙ Songs &amp; Settings</h3>
+    <div class="setting-row"><div><div>Songs from the audio folder</div><div class="setting-sub">Every song in GameShows/audio joins the game. No setlist needed.</div></div><button class="toggle on" id="toggle-library" onclick="toggleLibrary()" aria-label="Use songs from the audio folder"></button></div>
+    <div class="lib-note" id="lib-note"></div>
+    <div class="artist-list" id="artist-list" onchange="onArtistToggle(event)"></div>
+    <div class="setting-row"><div><div>Clip plays</div><div class="setting-sub" id="clip-note">✨ The chorus: every song starts on its chorus. Finding it takes the song's lyrics, so songs without lyrics sit out until <b>Make Lyrics.command</b> has made them. 🎛 Setlist songs keep a clip you set by hand.</div></div>
+      <select class="setting-select" id="clip-from" onchange="setClipFrom(this.value)"><option value="chorus">✨ The chorus</option><option value="random">A random spot</option><option value="start">The beginning</option></select>
+    </div>
+    <div class="setting-row"><div><div>Play the songs</div><div class="setting-sub" id="minus-note">Minus one = the music without the singer. + melody = a flute plays the singer's tune. Songs without that copy play with the singer.</div></div>
+      <select class="setting-select" id="vocals" onchange="G.vocals=this.value;saveSettings();renderMinusNote()"><option value="with">With the singer</option><option value="melody">Minus one + melody (the tune, no words)</option><option value="minus">Minus one (instrumental only)</option></select>
+    </div>
+    <div class="setting-row"><div><div>🎤 Lyrics on screen</div><div class="setting-sub" id="lyrics-note">The words roll by with a bouncing ball, always from the chorus. The title's words stay blank until the reveal. Press <b>L</b> or 🎤 during a song to show or hide them.</div></div><button class="toggle" id="toggle-lyrics" onclick="toggleLyrics()" aria-label="Lyrics on screen"></button></div>
+    <div id="lyrics-panel"></div>
+    <div class="setting-row"><span>Sound effects</span><button class="toggle on" id="toggle-sound" onclick="toggleSound()" aria-label="Sound effects"></button></div>
+    <div class="setting-row"><span>Songs per game</span>
+      <select class="setting-select" id="songs-per-game" onchange="G.songsPerGame=+this.value;saveSettings()">
+        <option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="0">All songs</option>
+      </select>
+    </div>
+    <div class="setting-row"><div><div>Answer countdown</div><div class="setting-sub">10 seconds after a team buzzes in</div></div><button class="toggle on" id="toggle-countdown" onclick="toggleCountdown()" aria-label="Answer countdown"></button></div>
+    <div style="text-align:center;margin-top:16px"><button class="btn btn-gold btn-sm" onclick="closeSettings()">Done</button></div>
+  </div>
+</div>
+
+<script src="shared/media.js"></script>
+<script src="shared/setlist.js"></script>
+<script>
+const TEAM_COLORS=["#FF6B6B","#4ECDC4","#FFD93D","#6C5CE7","#00B894","#FD79A8","#74B9FF","#A29BFE"];
+const MAX_PTS=300,MIN_PTS=100,DEFAULT_CLIP=20,ANSWER_SECS=10;
+
+const G={
+  teams:[],order:[],idx:0,soundOn:true,songsPerGame:10,countdown:true,
+  useLibrary:true,excluded:[],clipFrom:"chorus",vocals:"with",lyrics:false,
+  phase:"welcome",cur:null,state:"idle",locked:new Set(),buzz:null,
+  clipStart:0,clipEnd:0,baseEnd:0,points:MAX_PTS,token:0,ansTimer:null,coverImg:null,
+};
+const player=new GSMedia.Player(document.getElementById("media-frame"),{controls:false});
+const stageEl=document.getElementById("stage");
+
+/* === SETTINGS (saved in this browser) === */
+const SETTINGS_KEY="gs.guess.settings.v1";
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({songsPerGame:G.songsPerGame,countdown:G.countdown,useLibrary:G.useLibrary,excluded:G.excluded,clip:G.clipFrom,vocals:G.vocals,lyrics:G.lyrics}));}catch(e){}refreshSummary();}
+function loadSettings(){
+  try{const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"null");if(s){
+    G.songsPerGame=s.songsPerGame??10;G.countdown=s.countdown!==false;
+    G.useLibrary=s.useLibrary!==false;G.excluded=Array.isArray(s.excluded)?s.excluded:[];G.clipFrom=["chorus","random","start"].includes(s.clip)?s.clip:"chorus";   // (older "clipFrom" setting: now the chorus)
+    G.vocals=["minus","melody"].includes(s.vocals)?s.vocals:"with";G.lyrics=s.lyrics===true;
+  }}catch(e){}
+  document.getElementById("vocals").value=G.vocals;
+  document.getElementById("songs-per-game").value=G.songsPerGame;
+  document.getElementById("toggle-countdown").classList.toggle("on",G.countdown);
+  document.getElementById("toggle-library").classList.toggle("on",G.useLibrary);
+  renderLyricsToggle();
+  if(G.clipFrom!=="chorus")clipFromOff=G.clipFrom;
+}
+/* 🎤 Lyrics on screen (⚙, L, or 🎤 during a song). With it on, the clip is always the chorus. */
+function toggleLyrics(){
+  G.lyrics=!G.lyrics;saveSettings();renderLyricsToggle();
+  if(G.phase==="play"){
+    if(G.lyrics&&!Lyrics.doc)toast("🎤 This song has no lyrics yet. Make Lyrics.command makes them.");
+    Lyrics.show();updateButtons();
+  }else if(G.phase==="board")toast(G.lyrics?"🎤 Lyrics on screen, from the chorus":"🎤 Lyrics off");
+}
+function renderLyricsToggle(){
+  document.getElementById("toggle-lyrics").classList.toggle("on",G.lyrics);
+  const sel=document.getElementById("clip-from");
+  sel.value=G.lyrics?"chorus":G.clipFrom;sel.disabled=G.lyrics;
+  sel.title=G.lyrics?"With 🎤 Lyrics on screen, the clip is always the chorus":"";
+}
+
+/* === SONGS FROM THE AUDIO FOLDER (GameShows/audio/<Artist>/...) === */
+const LIB={all:[],folders:[],bySrc:new Map(),error:"",loaded:false};
+async function loadLibrary(refresh){
+  Object.assign(LIB,await GSMedia.songLibrary(refresh));
+  refreshSummary();renderArtistList();
+}
+function libSongs(){if(!G.useLibrary)return [];const off=new Set(G.excluded);return LIB.all.filter(s=>!off.has(s.folder));}
+function autoHint(s){
+  const t=GSMedia.normTitle(s.title),albumSafe=s.album&&!GSMedia.normTitle(s.album).includes(t)&&!t.includes(GSMedia.normTitle(s.album));
+  return [s.artist&&"Sung by "+s.artist,albumSafe&&`from the album “${s.album}”`,s.year].filter(Boolean).join(" · ");
+}
+/* Setlist songs (with hand-picked clips) + every audio-folder song not already in the setlist.
+   The chorus needs the song's lyrics (it's found in them), so songs without lyrics yet sit out
+   rather than play a random spot: the clip always starts on the chorus. */
+function chorusMode(){return G.lyrics||G.clipFrom==="chorus";}
+function buildPool(){const all=playableSongs();return chorusMode()?all.filter(s=>!s.auto||s.lyrics):all;}
+function playableSongs(){
+  const set=Setlist.list.filter(isPlayable).map(e=>{const l=LIB.bySrc.get(e.src);return {...e,cover:l?l.cover:"",album:l?l.album:"",minus:l?l.minus:"",melody:l?l.melody:"",lyrics:!!(l&&l.lyrics)};});
+  const taken=new Set(set.map(e=>e.src));
+  const auto=libSongs().filter(s=>!taken.has(s.src)).map(s=>({...s,auto:true,hint:autoHint(s)}));
+  return set.concat(auto);
+}
+/* ⚙ Play the songs, per song: 0 = the version asked for, higher = a step back toward the
+   singer (melody → plain minus one → the singer). Few songs have a minus one yet, so a game
+   takes the ones that do first and fills up with the rest, instead of playing the same two
+   songs every game. */
+function versionRank(s){return G.vocals==="melody"?(s.melody?0:s.minus?1:2):G.vocals==="minus"?(s.minus?0:1):0;}
+/* Minus one: the instrumental copies made by "Make Minus-One.command" (GameShows/minus-one/). */
+async function renderMinusNote(){
+  const el=document.getElementById("minus-note");if(!el)return;
+  let st=null;try{const r=await fetch("api/minusone/status",{cache:"no-store"});if(r.ok)st=await r.json();}catch(e){}
+  if(!st){el.textContent="Minus one = the music without the singer. + melody = a flute plays the singer's tune. Songs without that copy play with the singer.";return;}
+  const mel=st.melody??0;
+  el.innerHTML=(st.have>=st.songs&&st.songs
+    ?`🎚 All ${st.songs} songs have a minus one`
+    :`🎚 <b>${st.have}</b> of ${st.songs} songs have a minus one`)+
+    `, <b>${mel}</b> with the melody (it needs the song's lyrics too). Songs without one play with the singer. `+
+    (st.have>=st.songs&&mel>=st.have?"":`${st.ready?"":"Set it up and "}Make the rest with <b>Make Minus-One.command</b> in the GameShows folder (about 1½ min per song).`);
+}
+/* Songs already heard tonight go to the back of the line. */
+const PLAYED_KEY="gs.guess.played.v1";
+let played=new Set();
+try{played=new Set(JSON.parse(sessionStorage.getItem(PLAYED_KEY)||"[]"));}catch(e){}
+function markPlayed(src){played.add(src);try{sessionStorage.setItem(PLAYED_KEY,JSON.stringify([...played]));}catch(e){}}
+function renderArtistList(){
+  const box=document.getElementById("artist-list"),note=document.getElementById("lib-note");
+  box.classList.toggle("off",!G.useLibrary);
+  if(LIB.error){note.className="lib-note bad";note.textContent="⚠ "+LIB.error;box.innerHTML="";return;}
+  if(!LIB.folders.length){note.className="lib-note";note.innerHTML=LIB.loaded?"No songs in <b>GameShows/audio</b> yet. Make one folder per category (e.g. <b>Love Ballads</b>, <b>OPM</b>) and drop the songs in.":"Loading your songs…";box.innerHTML="";return;}
+  const off=new Set(G.excluded);
+  note.className="lib-note";note.textContent="Your categories (one per folder). Untick one to leave it out:";
+  box.innerHTML=LIB.folders.map(f=>`<label class="artist-opt"><input type="checkbox" data-folder="${escAttr(f.folder)}" ${off.has(f.folder)?"":"checked"}>${esc(f.label)}<small>${f.count} song${f.count===1?"":"s"}</small></label>`).join("");
+}
+function onArtistToggle(e){
+  const cb=e.target.closest("input[data-folder]");if(!cb)return;
+  const f=cb.dataset.folder,off=new Set(G.excluded);
+  if(cb.checked)off.delete(f);else off.add(f);
+  G.excluded=[...off];saveSettings();
+}
+function toggleLibrary(){G.useLibrary=!G.useLibrary;document.getElementById("toggle-library").classList.toggle("on",G.useLibrary);renderArtistList();saveSettings();}
+
+/* === SETLIST === */
+function num(v){return v==null||v===""?null:Number(v);}
+function clipOf(e){const s=num(e.start)||0,en=num(e.end);return {start:s,end:en!=null&&en>s?en:s+DEFAULT_CLIP};}
+function isPlayable(e){return !!(e&&e.title&&e.src);}
+function validateEntry(e){
+  const out=[];
+  if(!e.title)out.push({level:"err",msg:"Add the song title (that's the answer)."});
+  if(!e.src)out.push({level:"err",msg:"Add the track: pick it from the song library, paste a YouTube link, or upload a file."});
+  const s=num(e.start)||0,en=num(e.end);
+  if(en!=null&&en<=s)out.push({level:"err",msg:"Clip END must come after START."});
+  if(e.src&&en==null)out.push({level:"info",msg:`Plays ${DEFAULT_CLIP} seconds from START. Set an END for a different length.`});
+  const p=GSMedia.parseSource(e.src);
+  if(p&&p.type==="youtube")out.push({level:"warn",msg:"YouTube's player can show the video's title on screen, which gives the answer away. A file from your audio folder is safer for this game."});
+  return out;
+}
+const Setlist=GSSetlist.create({
+  gameId:"guess-the-title",
+  storageKey:"gs.guess.setlist.v1",
+  seedUrl:"guess-the-title-setlist.json",
+  heading:"🎛 Guess the Title · Setlist & Audio",
+  intro:"<b>Optional.</b> Songs in your audio folder already play automatically (⚙ <b>Clip plays</b>: the chorus, a random spot or the beginning). Add a song here to choose its clip: press <b>S</b> where the clip should start and <b>E</b> where it ends, or press <b>✨ Use the chorus</b>. For many songs at once, tick them (the box next to <b>Songs</b> ticks them all) and press <b>✨ Use the chorus</b>. You can also add YouTube links or uploaded files.",
+  sourceHint:"Minus-one / karaoke versions make it harder; originals make it easier. Avoid tracks whose intro says the title.",
+  makeLyrics:true,         // lyrics let the clip avoid the part where the title is sung
+  markTitle:true,          // the lyrics panel underlines where the title is sung
+  lyricRegions:["the clip"],
+  highlightPlan:chorusClipForEntry,
+  chorusAll:{get:()=>G.clipFrom==="chorus",set:v=>setClipFrom(v?"chorus":clipFromOff)},   // the ✨ switch, shared with ⚙ Clip plays
+  chorusText:{point:"a clip set by hand",on:"the chorus",replace:"the chorus",hlTitle:"Set the clip on the chorus",
+    bulkTitle:"Set each song's clip on its chorus",skip:"no chorus found in",again:"another time round the chorus"},
+  groupField:null,
+  fields:[
+    {key:"title",label:"Song title (the answer)",type:"text",placeholder:"Song title"},
+    {key:"artist",label:"Artist",type:"text",placeholder:"Singer / band"},
+    {key:"year",label:"Year",type:"number",placeholder:"optional"},
+    {key:"hint",label:"Hint (optional, host can show it)",type:"text",placeholder:"e.g. a 1976 dance hit"},
+  ],
+  cues:[
+    {key:"start",label:"Clip start",hotkey:"S",hint:"where the music starts playing"},
+    {key:"end",label:"Clip end",hotkey:"E",hint:`time's up (default ${DEFAULT_CLIP}s after start)`},
+  ],
+  tests:[{label:"▶ Test the clip",from:"start",to:"end",fallbackLen:DEFAULT_CLIP}],
+  lyricFields:[],
+  blank:()=>({title:"",artist:"",year:"",hint:"",src:"",start:0,end:null}),
+  validate:validateEntry,
+  onChange:()=>refreshSummary(),
+  onClose:()=>{G.phase="welcome";showScreen("welcome");refreshSummary();},
+});
+function refreshSummary(){
+  const el=document.getElementById("setlist-summary");
+  if(!el)return;
+  const pool=buildPool(),n=pool.length,auto=pool.filter(s=>s.auto).length,set=n-auto;
+  renderLyricsNote();
+  const noLyrics=chorusMode()?playableSongs().filter(s=>s.auto&&!s.lyrics).length:0;   // sitting out until their lyrics are made
+  const waiting=noLyrics?` <b>${noLyrics}</b> more join${noLyrics===1?"s":""} as <b>Make Lyrics.command</b> makes ${noLyrics===1?"its":"their"} lyrics (the chorus is found in them).`:"";
+  if(!n&&noLyrics&&LIB.loaded&&!LIB.error){
+    el.innerHTML=`✨ Every song starts on its chorus, which is found in the song's lyrics, and none of these songs has lyrics yet. Double-click <b>Make Lyrics.command</b> in the GameShows folder, or set ⚙ <b>Clip plays</b> to a random spot${G.lyrics?" and turn 🎤 Lyrics on screen off":""}.`;
+    return;
+  }
+  if(!n){
+    el.innerHTML=G.useLibrary&&LIB.error?"⚠ "+esc(LIB.error)
+      :!LIB.loaded?"Loading your songs…"
+      :"No songs yet. Put songs in <b>GameShows/audio</b> (one folder per category, e.g. Love Ballads), then reload this page.";
+    return;
+  }
+  const off=new Set(G.excluded),artists=G.useLibrary?LIB.folders.filter(f=>!off.has(f.folder)&&f.count).map(f=>esc(f.label)):[];
+  const from=[auto?`${auto} from your audio folder${artists.length?" ("+artists.join(", ")+")":""}`:"",set?`${set} from your setlist`:""].filter(Boolean).join(" + ");
+  const asked=G.vocals==="with"?n:pool.filter(s=>!versionRank(s)).length,what=G.vocals==="melody"?"the melody version":"a minus one";
+  const copies=G.vocals==="with"?"":asked>=n?` All of them have ${what}.`
+    :` <b>${asked}</b> ${asked===1?"has":"have"} ${what}: ${asked===1?"it plays":"they play"} first, and the rest of the game plays ${G.vocals==="melody"?"as a plain minus one or ":""}with the singer until <b>Make Minus-One.command</b> has made more.`;
+  el.innerHTML=(G.vocals==="minus"?"🎚 <b>Minus one</b> (no singer) · ":G.vocals==="melody"?"🎶 <b>Minus one + melody</b> (the tune, no words) · ":"")+(G.lyrics?"🎤 <b>Lyrics on screen</b> · ":"")+(chorusMode()?"✨ From the chorus · ":"")
+    +`🎵 <b>${n}</b> song${n===1?"":"s"} ready: ${from}. Each game plays ${G.songsPerGame?Math.min(G.songsPerGame,n):n} at random.`+copies+waiting;
+}
+/* ⚙ 🎤 Lyrics on screen: how many songs have lyrics */
+function renderLyricsNote(){
+  const el=document.getElementById("lyrics-note");if(!el||!LIB.loaded)return;
+  const lib=libSongs(),have=lib.filter(s=>s.lyrics).length;
+  el.innerHTML="The words roll by with a bouncing ball, always from the chorus. The title's words stay blank until the reveal. Press <b>L</b> or 🎤 during a song to show or hide them."
+    +(lib.length?` <b>${have}</b> of ${lib.length} songs have lyrics`+(have<lib.length?"; <b>Make Lyrics.command</b> makes the rest.":"."):"");
+}
+function openSetlist(){stopSong();SFX.stopBG();G.phase="setlist";showScreen("setlist");Setlist.open(document.getElementById("setlist-root"));}
+
+/* === SOUND EFFECTS === */
+const SFX={
+  ctx:null,bgInterval:null,bgGain:null,
+  init(){if(this.ctx)return;try{this.ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}},
+  resume(){if(this.ctx&&this.ctx.state==="suspended")this.ctx.resume();},
+  osc(f,type,t,d,v){if(!this.ctx||!G.soundOn)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.ctx.destination);o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.start(t);o.stop(t+d);},
+  tick(){if(!this.ctx||!G.soundOn)return;this.osc(1000,"sine",this.ctx.currentTime,0.05,0.18);},
+  go(){if(!this.ctx||!G.soundOn)return;this.osc(1500,"sine",this.ctx.currentTime,0.25,0.2);},
+  buzzer(){if(!this.ctx||!G.soundOn)return;const t=this.ctx.currentTime;this.osc(220,"square",t,0.35,0.12);this.osc(330,"square",t,0.35,0.08);},
+  correct(){if(!this.ctx||!G.soundOn)return;const t=this.ctx.currentTime;[523.25,659.25,783.99,1046.5].forEach((f,i)=>this.osc(f,"triangle",t+i*0.11,0.5,0.18));},
+  wrong(){if(!this.ctx||!G.soundOn)return;const t=this.ctx.currentTime;this.osc(200,"sawtooth",t,0.5,0.12);this.osc(150,"sawtooth",t+0.15,0.5,0.1);},
+  fanfare(){if(!this.ctx||!G.soundOn)return;const t=this.ctx.currentTime;[392,523.25,659.25,783.99].forEach((f,i)=>this.osc(f,"triangle",t+i*0.09,0.8,0.14));},
+  startBG(){
+    if(!this.ctx||!G.soundOn||this.bgInterval)return;
+    this.bgGain=this.ctx.createGain();this.bgGain.gain.value=0.045;this.bgGain.connect(this.ctx.destination);
+    const beat=0.48;
+    const bar=()=>{if(!this.ctx||!G.soundOn||!this.bgGain)return;const now=this.ctx.currentTime;
+      for(let i=0;i<4;i+=2){const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.bgGain);const t=now+i*beat;o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(40,t+0.1);g.gain.setValueAtTime(1,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.start(t);o.stop(t+0.25);}
+      [110,110,146.83,130.81].forEach((f,i)=>{const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.connect(g);g.connect(this.bgGain);o.type="sine";o.frequency.value=f;const t=now+i*beat;g.gain.setValueAtTime(0.6,t);g.gain.exponentialRampToValueAtTime(0.001,t+beat*0.9);o.start(t);o.stop(t+beat);});};
+    bar();this.bgInterval=setInterval(bar,beat*4*1000);
+  },
+  stopBG(){if(this.bgInterval){clearInterval(this.bgInterval);this.bgInterval=null;}if(this.bgGain){try{this.bgGain.gain.exponentialRampToValueAtTime(0.001,this.ctx.currentTime+0.3);}catch(e){}this.bgGain=null;}},
+};
+
+/* === SCREENS === */
+function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active","fade-in"));const el=document.getElementById(id);el.classList.add("active");void el.offsetWidth;el.classList.add("fade-in");}
+function goHome(){stopSong();SFX.stopBG();if(G.phase==="setlist")Setlist.close();location.href="index.html";}
+function goWelcome(){stopSong();SFX.stopBG();G.phase="welcome";refreshSummary();showScreen("welcome");}
+function goSetup(){SFX.init();SFX.resume();G.phase="setup";renderTeamList();showScreen("setup");document.getElementById("team-input").focus();}
+
+/* === TEAMS === */
+function addTeam(){const inp=document.getElementById("team-input"),name=inp.value.trim();if(!name||G.teams.length>=8)return;if(G.teams.some(t=>t.name.toLowerCase()===name.toLowerCase()))return;G.teams.push({name,score:0,color:TEAM_COLORS[G.teams.length%TEAM_COLORS.length]});inp.value="";inp.focus();renderTeamList();}
+function removeTeam(i){G.teams.splice(i,1);G.teams.forEach((t,k)=>t.color=TEAM_COLORS[k%TEAM_COLORS.length]);renderTeamList();}
+function renderTeamList(){document.getElementById("team-list").innerHTML=G.teams.map((t,i)=>`<div class="team-chip"><kbd>${i+1}</kbd><span class="team-dot" style="background:${t.color}"></span><span>${esc(t.name)}</span><button class="remove" onclick="removeTeam(${i})" aria-label="Remove team">✕</button></div>`).join("");document.getElementById("start-btn").disabled=G.teams.length<2;}
+
+/* === GAME FLOW === */
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+async function startGame(){
+  if(G.teams.length<2){goSetup();return;}
+  SFX.init();SFX.resume();
+  await loadLibrary(true);   // picks up songs added since the page opened
+  const songs=buildPool();
+  if(!songs.length){
+    toast(chorusMode()&&playableSongs().length&&!LIB.error?"Every song starts on its chorus, found in the song's lyrics, and none of these songs has lyrics yet. Run Make Lyrics.command, or set Clip plays to a random spot.":G.useLibrary&&LIB.error?LIB.error:"No songs to play. Put songs in GameShows/audio (one folder per category, e.g. Love Ballads), or add some in the Setlist.");
+    openSettings();return;
+  }
+  // songs not heard tonight first; among them, the ones with a minus one (⚙ Play the songs) first.
+  // The same song in two category folders counts once (and as heard once either copy was played).
+  const same=s=>GSMedia.normTitle(s.title)+"|"+GSMedia.normTitle(s.artist);
+  const heardSongs=new Set(songs.filter(s=>played.has(s.src)).map(same)),heard=s=>heardSongs.has(same(s));
+  const once=new Set();
+  const line=shuffle(songs).sort((a,b)=>(heard(a)-heard(b))||(versionRank(a)-versionRank(b)))
+    .filter(s=>!once.has(same(s))&&once.add(same(s)));
+  G.order=shuffle(await withChorus(line,G.songsPerGame||songs.length));
+  if(!G.order.length){toast("No chorus found in these songs' lyrics. Set ⚙ Clip plays to a random spot, or make lyrics for more songs.");openSettings();return;}
+  const asked=G.order.filter(s=>!versionRank(s)).length;
+  if(G.vocals!=="with"&&asked<G.order.length)
+    toast(`${G.vocals==="melody"?"🎶":"🎚"} ${asked?`${asked} of these ${G.order.length} songs ${asked===1?"has":"have"}`:"None of these songs has"} a ${G.vocals==="melody"?"melody version":"minus one"} yet${!asked&&songs.some(s=>!versionRank(s))?" (the ones that do were played earlier tonight)":""}. ${asked?"The rest play":"They play"} ${G.vocals==="melody"?"as a plain minus one or ":""}with the singer. Make Minus-One.command makes more.`);
+  G.idx=0;G.teams.forEach(t=>t.score=0);
+  SFX.startBG();gotoBoard();
+}
+/* Audio-folder songs: a clip on the chorus, from a random spot, or from the top (⚙ Clip plays).
+   singer: the singer is heard (not minus one), so avoid spots where the title is sung. */
+function clipFor(e,dur,lyr,singer){
+  if(!e.auto)return clipOf(e);
+  if(chorusMode()){const c=lyr&&chorusClip(lyr,dur);if(c)return c;}   // no chorus (startGame leaves those out): ⚙ Clip plays' other choice
+  const endOf=start=>dur?Math.min(start+DEFAULT_CLIP,Math.max(start+1,dur-0.3)):start+DEFAULT_CLIP;
+  if(G.clipFrom==="start"||!(dur>DEFAULT_CLIP*2.5))return {start:0,end:endOf(0)};
+  const lo=Math.max(8,dur*0.15),hi=Math.max(lo,Math.min(dur*0.6,dur-DEFAULT_CLIP-15));
+  const pick=()=>Math.round(lo+Math.random()*(hi-lo));
+  if(!lyr||!singer)return (s=>({start:s,end:endOf(s)}))(pick());
+  // With lyrics: try a few spots and take one where the title isn't sung (it gives the answer away)
+  let best=null;
+  for(let n=0;n<16;n++){
+    const s=pick(),hits=titleHits(e.title,lyr,s-1,endOf(s)+1);
+    if(!best||hits<best.hits)best={start:s,end:endOf(s),hits};
+    if(!hits)break;
+  }
+  return {start:best.start,end:best.end};
+}
+/* The first n songs (in order) that can start on their chorus: with the chorus on, a library
+   song whose lyrics have no part that comes back (a few do) sits out like one without lyrics. */
+async function withChorus(songs,n){
+  if(!chorusMode())return songs.slice(0,n);
+  const out=[];
+  for(let i=0;i<songs.length&&out.length<n;){
+    const batch=songs.slice(i,i+Math.min(4,n-out.length+2));i+=batch.length;   // a few at a time: the server's queue is short
+    const ok=await Promise.all(batch.map(async s=>!s.auto||!!GSMedia.highlight(await GSMedia.lyrics(s.src))));
+    batch.forEach((s,k)=>{if(ok[k]&&out.length<n)out.push(s);});
+  }
+  return out;
+}
+/* ✨ The chorus, the part everybody knows: GSMedia.highlight finds it (the part that comes back
+   the most), and it comes round a few times in the song: each place its opening words are sung
+   again. The clip is one of those, picked at random, 12–20 s. It's the chorus as asked, so the
+   title is often sung in it. null: no chorus in the lyrics. */
+const CHORUS_MIN=12;
+function chorusClip(doc,dur,hl){
+  hl=hl||GSMedia.highlight(doc);if(!hl)return null;
+  const n=GSMedia.normWord,W=doc.lines.flatMap((l,li)=>l.words.map(w=>({n:n(w.w),t0:w.t0,li}))).filter(w=>w.n);
+  const gram=i=>W.slice(i,i+4).map(w=>w.n).join(" "),a=W.findIndex(w=>w.li===hl.start),key=a>=0?gram(a):"";
+  const starts=[];
+  if(key)for(let i=0;i+4<=W.length;i++)if(gram(i)===key&&(!starts.length||W[i].t0-starts[starts.length-1]>=8))starts.push(W[i].t0);
+  const len=hl.t1-hl.t0,r1=x=>Math.round(x*10)/10;
+  let ok=starts.filter(t=>!dur||t+CHORUS_MIN<dur);
+  if(!ok.length)ok=[hl.t0];
+  const t0=ok[Math.floor(Math.random()*ok.length)],start=r1(Math.max(0,t0-1));
+  let end=r1(Math.min(start+DEFAULT_CLIP,Math.max(start+CHORUS_MIN,t0+len+1)));
+  if(dur)end=Math.min(end,Math.max(start+1,dur-0.3));
+  return {start,end};
+}
+/* 🎛 Setlist "✨ Use the chorus" (one song, the ticked songs, or every song with the switch on) */
+function chorusClipForEntry(e,doc,hl){
+  return chorusClip(doc,null,hl)||"No chorus found in these lyrics (no part of the song repeats). Set the clip by hand: S where it starts, E where it ends.";
+}
+/* ⚙ Clip plays, and the ✨ Chorus for every song switch in the setlist: one setting */
+let clipFromOff="random";   // what the switch goes back to
+function setClipFrom(v){
+  const was=G.clipFrom==="chorus";
+  if(v!=="chorus")clipFromOff=v;
+  G.clipFrom=v;saveSettings();renderLyricsToggle();
+  if(was!==(v==="chorus"))Setlist.chorusChanged();
+}
+/* How many lyric lines between t0 and t1 sing the title (or its main part). */
+function titleHits(title,lyr,t0,t1){
+  const n=GSMedia.normTitle,full=n(title),main=n(String(title).replace(/\([^)]*\)/g," "));
+  const keys=[...new Set([full,main])].filter(k=>k.length>=4);
+  if(!keys.length)return 0;                 // "You", "Hello"… too common to avoid
+  return lyr.lines.filter(l=>l.t1>=t0&&l.t0<=t1).filter(l=>{const txt=" "+n(l.words.map(w=>w.w).join(" "))+" ";return keys.some(k=>txt.includes(" "+k+" "));}).length;
+}
+
+/* === 🎤 LYRICS ON SCREEN ===
+   The line being sung, with a bouncing ball, and the next line under it, following the music
+   (the minus one keeps the song's timing). The title's words are blanks until the reveal. */
+const LY_LEAD=0.15;   // the ball takes this long to hop (CSS .ly-ball), so it leaves early and lands on the word
+const LY_AHEAD=1.2;   // a line shows this long before its first word is sung
+const Lyrics={
+  doc:null,hide:new Set(),li:-2,wi:-2,raf:0,hold:false,revealed:false,
+  setup(cur,doc){this.stop();this.doc=doc;this.hide=doc?titleMask(doc,cur.title):new Set();this.show();},
+  on(){return !!(G.lyrics&&this.doc);},
+  show(){
+    document.getElementById("play").classList.toggle("with-lyrics",this.on());
+    cancelAnimationFrame(this.raf);this.raf=0;this.li=-2;this.wi=-2;
+    if(!this.on())return;
+    const step=()=>{
+      if(!this.on()||G.phase!=="play"){this.raf=0;return;}
+      if(!this.hold)this.draw(player.time());
+      this.raf=requestAnimationFrame(step);
+    };
+    step();
+  },
+  stop(){
+    cancelAnimationFrame(this.raf);this.raf=0;this.doc=null;this.hold=false;this.revealed=false;
+    document.getElementById("play").classList.remove("with-lyrics");
+    document.getElementById("ly-lines").innerHTML="";document.getElementById("ly-ball").classList.remove("show");
+  },
+  reveal(){this.revealed=true;this.li=-2;},   // the next frame draws the title's words in
+  draw(t){
+    const L=this.doc.lines,now=t+LY_LEAD;
+    let li=-1;for(let i=0;i<L.length&&L[i].words[0].t0-LY_AHEAD<=t;i++)li=i;
+    const at=Math.max(0,li),ws=L[at].words;
+    if(at!==this.li){this.li=at;this.wi=-2;this.render(at);}
+    let wi=-1;if(li>=0)for(let i=0;i<ws.length&&ws[i].t0<=now;i++)wi=i;
+    const last=ws[ws.length-1],over=wi===ws.length-1&&now>Math.max(last.t1,last.t0+0.6)+0.6;   // the line is sung: the ball rests
+    const k=over?-1:wi;
+    if(k!==this.wi){this.wi=k;this.mark(k,wi);}
+  },
+  render(li){
+    const L=this.doc.lines,word=(i,wi,w)=>!this.hide.has(i+":"+wi)?`<span class="lw">${esc(w.w)}</span>`
+      :this.revealed?`<span class="lw ttl shown">${esc(w.w)}</span>`:`<span class="lw ttl"></span>`;
+    const row=(i,cls)=>`<div class="ly-line ${cls}">${L[i]?L[i].words.map((w,wi)=>word(i,wi,w)).join(""):""}</div>`;
+    document.getElementById("ly-lines").innerHTML=row(li,"ly-now")+row(li+1,"ly-next");
+  },
+  mark(k,wi){
+    const box=document.getElementById("lyrics-box"),ball=document.getElementById("ly-ball"),els=box.querySelectorAll(".ly-now .lw");
+    els.forEach((el,i)=>{el.classList.toggle("sung",i<=wi);el.classList.toggle("on",i===k);});
+    const el=els[k];if(!el){ball.classList.remove("show");return;}
+    const r=el.getBoundingClientRect(),br=box.getBoundingClientRect();
+    ball.classList.add("show");ball.style.left=(r.left-br.left+r.width/2-7)+"px";ball.style.top=(r.top-br.top-16)+"px";
+  },
+};
+/* Which lyric words sing the title ("li:wi" keys): the whole title, the title without its
+   (brackets) or " - From the Film…" tail, and what's in the brackets. Matched loosely on both
+   sides, since Whisper writes "waitin'" for "waiting", "you've" where the title says "U", and can
+   split or join words ("super man"), so the answer can't slip through. */
+const TITLE_ALIAS={u:"you",ur:"your",luv:"love","4":"for"};
+function titleMask(doc,title){
+  const k=w=>{const n=GSMedia.normWord(String(w).replace(/['’](ve|re|ll|d)$/i,""));return (TITLE_ALIAS[n]||n).replace(/ing$/,"in");};
+  const flat=[];doc.lines.forEach((l,li)=>l.words.forEach((w,wi)=>{const n=k(w.w);if(n)flat.push({n,key:li+":"+wi});}));
+  const t=String(title||""),parts=[t,t.replace(/\([^)]*\)|\[[^\]]*\]/g," "),t.split(/[([]|\s[-–—]\s/)[0],...(t.match(/\(([^)]*)\)/g)||[]).map(p=>p.slice(1,-1))];
+  const keys=new Map();   // the title's letters → a one-word title, also hidden when sung long ("zombie-ie-ie")
+  parts.forEach(p=>{const ws=p.split(/\s+/).map(k).filter(Boolean),key=ws.join("");if(key)keys.set(key,(keys.get(key)||ws.length===1)&&key.length>=4);});
+  const hide=new Set();
+  for(const [key,one] of keys){
+    for(let i=0;i<flat.length;i++){
+      if(one&&flat[i].n.startsWith(key)&&flat[i].n.length<=key.length+4){hide.add(flat[i].key);continue;}
+      let acc="";
+      for(let j=i;j<flat.length;j++){
+        acc+=flat[j].n;
+        if(acc===key){for(let x=i;x<=j;x++)hide.add(flat[x].key);break;}
+        if(!key.startsWith(acc))break;
+      }
+    }
+  }
+  return hide;
+}
+function resetCover(){
+  stageEl.classList.remove("show-cover");
+  const lab=document.getElementById("vinyl-label");lab.classList.remove("art");lab.style.backgroundImage="";lab.textContent="?";
+  document.getElementById("sleeve").style.backgroundImage="";
+}
+function showCover(){
+  const img=G.coverImg,my=G.token;if(!img)return;
+  const put=()=>{
+    if(my!==G.token||!img.naturalWidth||stageEl.classList.contains("video"))return;
+    const url=`url("${img.src}")`;
+    document.getElementById("sleeve").style.backgroundImage=url;
+    const lab=document.getElementById("vinyl-label");lab.style.backgroundImage=url;lab.classList.add("art");
+    stageEl.classList.add("show-cover");
+  };
+  if(img.complete)put();else img.addEventListener("load",put,{once:true});
+}
+function gotoBoard(){
+  G.phase="board";
+  document.getElementById("song-badge").textContent=`SONG ${G.idx+1} OF ${G.order.length}`;
+  renderScoreboard();showScreen("board");
+}
+function renderScoreboard(){
+  const top=Math.max(...G.teams.map(t=>t.score));
+  document.getElementById("scoreboard").innerHTML=`<div class="sb-title">Scoreboard</div>`+G.teams.map((t,i)=>`<div class="score-card${top>0&&t.score===top?" lead":""}"><span class="dot" style="background:${t.color}"></span><span class="name">${i+1}. ${esc(t.name)}</span><span class="pts">${t.score}</span></div>`).join("");
+}
+
+async function playSong(){
+  const cur=G.order[G.idx];if(!cur)return;
+  G.cur=cur;G.locked.clear();G.buzz=null;G.phase="play";
+  const my=++G.token;
+  SFX.stopBG();
+  const melody=G.vocals==="melody"&&cur.melody,minus=melody||(G.vocals!=="with"&&cur.minus);   // minus: no words are sung
+  document.getElementById("pl-count").textContent=`SONG ${G.idx+1} / ${G.order.length}`+(melody?" · 🎶 MINUS ONE + MELODY":minus?" · 🎚 MINUS ONE":G.vocals!=="with"?" · 🎤 WITH THE SINGER":"");
+  document.getElementById("title-card").classList.remove("revealed");
+  document.getElementById("hint").textContent="";
+  setPoints(MAX_PTS);setProgress(0);
+  stageEl.classList.remove("buzzed","spinning","video");resetCover();
+  G.coverImg=null;if(cur.cover){G.coverImg=new Image();G.coverImg.src=cur.cover;}   // preload for the reveal
+  setState("loading");setStatus("⏳ Loading the song...","play");
+  showScreen("play");
+  let info;
+  G.playSrc=melody?cur.melody:minus?cur.minus:cur.src;
+  try{info=await player.load(G.playSrc);}
+  catch(err){if(my!==G.token)return;setState("error");setStatus("⚠ "+err.message,"bad");return;}
+  if(my!==G.token)return;
+  markPlayed(cur.src);
+  stageEl.classList.toggle("video",!!info.hasVideo);
+  // the lyrics find the chorus (the minus one keeps the song's timing), where the title is sung, and show on screen
+  const lyr=cur.lyrics?await GSMedia.lyrics(cur.src):null;
+  if(my!==G.token)return;
+  const c=clipFor(cur,info.duration||player.duration(),lyr,!minus);G.clipStart=c.start;G.baseEnd=c.end;G.clipEnd=c.end;
+  player.seek(G.clipStart);
+  Lyrics.setup(cur,lyr);updateButtons();
+  // 3-2-1 countdown, then the music
+  for(const n of [3,2,1]){
+    setStatus(`Get ready... ${n}`,"play");SFX.tick();
+    await wait(700);if(my!==G.token)return;
+  }
+  SFX.go();runClip(G.clipStart);
+}
+function runClip(from){
+  const my=G.token;
+  setState("playing");setStatus("🎵 Name that song! Buzz in!","play");
+  stageEl.classList.add("spinning");
+  player.onError=err=>{if(my===G.token){setState("error");setStatus("⚠ "+err.message,"bad");}};
+  player.playRange(from,G.clipEnd,{onTick:t=>{if(my===G.token)updateProgress(t);},onEnd:()=>{if(my===G.token)timeUp();}});
+}
+function updateProgress(t){
+  const p=Math.max(0,Math.min(1,(t-G.clipStart)/Math.max(0.5,G.baseEnd-G.clipStart)));
+  setPoints(Math.max(MIN_PTS,Math.round((MAX_PTS-(MAX_PTS-MIN_PTS)*p)/10)*10));
+  setProgress(Math.max(0,Math.min(1,(t-G.clipStart)/Math.max(0.5,G.clipEnd-G.clipStart))));
+}
+function setPoints(p){
+  if(p===G.points&&document.getElementById("pl-pts").textContent===p+" pts")return;
+  G.points=p;const el=document.getElementById("pl-pts");el.textContent=p+" pts";
+  el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");
+}
+function setProgress(f){document.getElementById("clip-fill").style.width=(f*100)+"%";}
+
+function buzz(i){
+  if(!["playing","paused","timeup"].includes(G.state)||!G.teams[i]||G.locked.has(i))return;
+  player.stopWatch();player.pause();
+  G.buzz=i;setState("buzzed");SFX.buzzer();
+  const team=G.teams[i];
+  stageEl.classList.remove("spinning");stageEl.classList.add("buzzed");stageEl.style.setProperty("--buzz",team.color);
+  startAnswerTimer(team);
+}
+function startAnswerTimer(team){
+  stopAnswerTimer();
+  const label=`🔔 ${team.name}: what's the title?`;
+  if(!G.countdown){setStatus(label,"buzz");return;}
+  let left=ANSWER_SECS;
+  setStatus(`${label} (${left})`,"buzz");
+  G.ansTimer=setInterval(()=>{
+    left--;
+    if(left>0){setStatus(`${label} (${left})`,"buzz");if(left<=3)SFX.tick();}
+    else{stopAnswerTimer();setStatus(`⏰ Time! Host: was ${team.name} right?`,"bad");}
+  },1000);
+}
+function stopAnswerTimer(){if(G.ansTimer){clearInterval(G.ansTimer);G.ansTimer=null;}}
+
+function markCorrect(){
+  if(G.state!=="buzzed")return;
+  stopAnswerTimer();
+  const team=G.teams[G.buzz],pts=G.points;
+  team.score+=pts;SFX.correct();floatScore("+"+pts,"var(--green)");
+  reveal(true,team,pts);
+}
+function markWrong(){
+  if(G.state!=="buzzed")return;
+  stopAnswerTimer();SFX.wrong();floatScore("✗","var(--red)");
+  G.locked.add(G.buzz);G.buzz=null;stageEl.classList.remove("buzzed");
+  if(G.locked.size>=G.teams.length){setStatus("Nobody got it!","bad");setTimeout(()=>reveal(false),900);setState("locked");return;}
+  if(player.time()>=G.clipEnd-0.2)timeUp();
+  else runClip(null);
+}
+function pauseToggle(){
+  if(G.state==="playing"){player.stopWatch();player.pause();stageEl.classList.remove("spinning");setState("paused");setStatus("⏸ Paused","play");return;}
+  if(G.state==="paused"){runClip(null);return;}
+  if(G.state==="revealed"){
+    if(player.isPlaying()){player.pause();stageEl.classList.remove("spinning");}
+    else{player.playRange(null,null);stageEl.classList.add("spinning");}
+    updateButtons();
+  }
+}
+function timeUp(){
+  stageEl.classList.remove("spinning");
+  setState("timeup");setStatus("⏰ Time's up! Last chance to buzz in...","bad");setProgress(1);
+}
+function playMore(){
+  if(G.state!=="timeup"&&G.state!=="paused")return;
+  G.clipEnd=Math.max(player.time(),G.clipEnd)+10;
+  runClip(null);
+}
+function showHint(){const h=G.cur&&G.cur.hint;if(h)document.getElementById("hint").textContent="💡 "+h;}
+function reveal(won,team,pts){
+  stopAnswerTimer();
+  setState("revealed");
+  document.getElementById("tc-title").textContent=G.cur.title;
+  document.getElementById("tc-artist").textContent=[G.cur.artist,G.cur.album,G.cur.year].filter(Boolean).join(" · ");
+  document.getElementById("title-card").classList.add("revealed");
+  stageEl.classList.remove("buzzed");
+  showCover();
+  if(won)setStatus(`✅ ${team.name} got it! +${pts}`,"win");
+  else setStatus("🎵 The answer was...","win");
+  SFX.fanfare();
+  if(won)fireConfetti(90);
+  Lyrics.reveal();
+  // let the song keep playing as a victory lap (after a minus one, the singer comes back in)
+  if(player.ready&&G.playSrc&&G.playSrc!==G.cur.src){
+    const t=player.time(),my=G.token,src=G.cur.src;
+    G.playSrc=src;player.stopWatch();Lyrics.hold=true;   // the new copy starts at 0 until it's seeked
+    player.load(src).then(()=>{if(my!==G.token)return;player.seek(t);Lyrics.hold=false;player.playRange(null,null);stageEl.classList.add("spinning");updateButtons();})
+      .catch(()=>{Lyrics.hold=false;});
+  }else if(player.ready){player.playRange(null,null);stageEl.classList.add("spinning");}
+  updateButtons();
+}
+function stopSong(){G.token++;stopAnswerTimer();player.stopWatch();player.pause();player.onError=null;stageEl.classList.remove("spinning");Lyrics.stop();}
+function nextSong(){
+  stopSong();
+  G.idx++;
+  if(G.idx>=G.order.length){endGame();return;}
+  SFX.startBG();gotoBoard();
+}
+function endGame(){
+  stopSong();SFX.stopBG();G.phase="results";
+  const sorted=[...G.teams].sort((a,b)=>b.score-a.score);
+  document.getElementById("podium").innerHTML=sorted.map((t,i)=>`<div class="podium-card${i===0?" winner":""}"><span class="rank">${["🥇","🥈","🥉"][i]||i+1}</span><span class="podium-name" style="color:${t.color}">${esc(t.name)}</span><span class="podium-score">${t.score}</span>${i===0?"<span>🏆</span>":""}</div>`).join("");
+  showScreen("results");if(sorted[0]&&sorted[0].score>0)fireConfetti(160);
+}
+
+/* === STATE → buttons === */
+function setState(s){G.state=s;renderBuzzers();updateButtons();}
+function updateButtons(){
+  const s=G.state,show=(id,on)=>document.getElementById(id).style.display=on?"":"none";
+  const pause=document.getElementById("b-pause");
+  show("b-pause",["playing","paused","revealed"].includes(s));
+  pause.textContent=s==="paused"?"▶ Resume":(s==="revealed"?(player.isPlaying()?"⏸ Stop music":"▶ Play music"):"⏸ Pause");
+  show("b-hint",!!(G.cur&&G.cur.hint)&&["playing","paused","timeup","buzzed"].includes(s));
+  show("b-lyrics",!!Lyrics.doc);document.getElementById("b-lyrics").textContent=G.lyrics?"🎤 Hide lyrics":"🎤 Show lyrics";
+  show("b-correct",s==="buzzed");show("b-wrong",s==="buzzed");
+  show("b-more",s==="timeup");
+  show("b-reveal",["playing","paused","timeup","error"].includes(s));
+  show("b-next",["revealed","error"].includes(s));
+}
+function renderBuzzers(){
+  const open=["playing","paused","timeup"].includes(G.state);
+  document.getElementById("buzzers").innerHTML=G.teams.map((t,i)=>{
+    const locked=G.locked.has(i),active=G.buzz===i&&G.state==="buzzed";
+    return `<button class="buzzer${locked?" locked":""}${active?" active":""}" style="--tc:${t.color}" onclick="buzz(${i})" ${open&&!locked?"":"disabled"}>${esc(t.name)}<small>key ${i+1}${locked?" · out":""}</small></button>`;
+  }).join("");
+}
+
+/* === HELPERS === */
+function setStatus(t,c){const el=document.getElementById("status");el.textContent=t;el.className="status "+(c||"");}
+function wait(ms){return new Promise(r=>setTimeout(r,ms));}
+let toastT=null;
+function toast(m){const el=document.getElementById("toast");el.textContent=m;el.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("show"),6000);}
+function floatScore(t,c){const el=document.createElement("div");el.className="float-score";el.textContent=t;el.style.color=c;document.body.appendChild(el);setTimeout(()=>el.remove(),1400);}
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+function escAttr(s){return esc(s).replace(/"/g,"&quot;");}
+function openSettings(){renderArtistList();document.getElementById("settings-overlay").classList.add("active");loadLibrary(true);lyricsPanel.refresh();renderMinusNote();}
+function closeSettings(){document.getElementById("settings-overlay").classList.remove("active");refreshSummary();}
+function toggleSound(){G.soundOn=!G.soundOn;document.getElementById("sound-btn").textContent=G.soundOn?"🔊":"🔇";document.getElementById("toggle-sound").classList.toggle("on",G.soundOn);if(G.soundOn){SFX.init();SFX.resume();}else SFX.stopBG();}
+function toggleCountdown(){G.countdown=!G.countdown;document.getElementById("toggle-countdown").classList.toggle("on",G.countdown);saveSettings();}
+function fireConfetti(n){const c=document.getElementById("confetti-canvas"),ctx=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;const colors=["#ffd700","#ff2d7b","#00e5ff","#00ff88","#7b2ff7"],ps=[];for(let i=0;i<n;i++)ps.push({x:Math.random()*c.width,y:Math.random()*-c.height*0.6,w:Math.random()*10+4,h:Math.random()*6+3,color:colors[i%colors.length],vy:Math.random()*3+2,vx:(Math.random()-0.5)*3,rot:Math.random()*360,vr:(Math.random()-0.5)*10});let f=0;(function draw(){ctx.clearRect(0,0,c.width,c.height);for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.vy+=0.04;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot*Math.PI/180);ctx.fillStyle=p.color;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();}if(++f<260)requestAnimationFrame(draw);else ctx.clearRect(0,0,c.width,c.height);})();}
+
+/* === KEYBOARD: 1–8 buzz · Space pause · C correct · X wrong · R reveal · M more · N next === */
+document.addEventListener("keydown",e=>{
+  const tag=(e.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="select"||tag==="textarea"||G.phase==="setlist")return;
+  SFX.resume();
+  if(e.key==="Escape"){closeSettings();return;}
+  if(G.phase==="board"&&(e.code==="Space"||e.code==="Enter")){e.preventDefault();playSong();return;}
+  if(e.code==="KeyL"&&(G.phase==="board"||G.phase==="play")){toggleLyrics();return;}
+  if(G.phase!=="play")return;
+  const d=/^Digit([1-8])$/.exec(e.code)||/^Numpad([1-8])$/.exec(e.code);
+  if(d){buzz(Number(d[1])-1);return;}
+  if(e.code==="Space"){e.preventDefault();pauseToggle();}
+  else if(e.code==="KeyC")markCorrect();
+  else if(e.code==="KeyX")markWrong();
+  else if(e.code==="KeyR"&&["playing","paused","timeup","error"].includes(G.state))reveal(false);
+  else if(e.code==="KeyM")playMore();
+  else if(e.code==="KeyH")showHint();
+  else if((e.code==="KeyN"||e.code==="Enter")&&["revealed","error"].includes(G.state))nextSong();
+});
+
+/* === INIT === */
+(function buildEq(){const eq=document.getElementById("eq");for(let i=0;i<28;i++){const s=document.createElement("span");s.style.animationDuration=(0.35+Math.random()*0.5)+"s";s.style.animationDelay=(-Math.random()*0.6)+"s";eq.appendChild(s);}})();
+loadSettings();
+Setlist.init().then(refreshSummary);
+const lyricsPanel=GSMedia.lyricsPanel(document.getElementById("lyrics-panel"),()=>loadLibrary(true));
+loadLibrary();
+refreshSummary();
+</script>
+</body>
+</html>

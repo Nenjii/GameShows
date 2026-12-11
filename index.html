@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:search" content="GameShows dashboard and launcher for a Christmas party 2026. Hub to launch interactive TV-style game shows: The Singing Bee karaoke lyrics game, Guess the Title, and the Pinoy Henyo word-guessing game (all live). Host control panel with glowing neon stage cards.">
+<title>GameShows · Party Dashboard</title>
+<script src="shared/origin.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700;900&family=Permanent+Marker&display=swap">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0a0618;--surface:#15092e;--card:rgba(255,255,255,.055);--card-border:rgba(255,255,255,.12);
+  --fg:#f0e6ff;--fg-dim:#9183b8;--gold:#ffd700;--magenta:#ff2d7b;--cyan:#00e5ff;--green:#00ff88;--violet:#7b2ff7;
+  --font-display:'Russo One',Impact,sans-serif;--font-body:'Inter',system-ui,sans-serif;--font-marker:'Permanent Marker',cursive;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{
+  background:
+    radial-gradient(1200px 700px at 50% -15%,rgba(123,47,247,.4),transparent 60%),
+    radial-gradient(800px 500px at 10% 115%,rgba(255,45,123,.18),transparent 60%),
+    radial-gradient(800px 500px at 90% 115%,rgba(0,229,255,.16),transparent 60%),
+    var(--bg);
+  color:var(--fg);font-family:var(--font-body);min-height:100vh;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;
+}
+/* ambient light beams */
+#beams{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.beam{position:absolute;top:-30%;left:50%;width:40vmax;height:150vmax;transform-origin:top center;mix-blend-mode:screen;filter:blur(8px);
+  clip-path:polygon(46% 0,54% 0,100% 100%,0 100%);animation:sweep 11s ease-in-out infinite}
+.beam.a{background:linear-gradient(to bottom,rgba(255,45,123,.22),transparent 60%);transform:translateX(-50%) rotate(-22deg)}
+.beam.b{background:linear-gradient(to bottom,rgba(255,215,0,.18),transparent 60%);transform:translateX(-50%) rotate(-4deg);animation-delay:2s}
+.beam.c{background:linear-gradient(to bottom,rgba(0,229,255,.2),transparent 60%);transform:translateX(-50%) rotate(14deg);animation-delay:4s}
+.beam.d{background:linear-gradient(to bottom,rgba(123,47,247,.24),transparent 60%);transform:translateX(-50%) rotate(28deg);animation-delay:6s}
+@keyframes sweep{0%,100%{opacity:.2}50%{opacity:.55}}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+.wrap{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:clamp(28px,6vw,64px) 20px 60px;
+  padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+
+/* header */
+header{text-align:center;margin-bottom:clamp(28px,6vw,52px)}
+.kicker{font-family:var(--font-marker);color:var(--magenta);font-size:clamp(1rem,3vw,1.5rem);transform:rotate(-2deg);display:inline-block}
+h1{font-family:var(--font-display);font-size:clamp(2.4rem,9vw,5rem);line-height:1.02;letter-spacing:1px;
+  background:linear-gradient(180deg,#fff,var(--gold) 55%,#b8960f);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 32px rgba(255,215,0,.35))}
+.tagline{color:var(--fg-dim);margin-top:10px;font-size:clamp(.9rem,2.4vw,1.1rem);letter-spacing:.5px}
+.party-chip{display:inline-flex;gap:8px;align-items:center;margin-top:16px;padding:8px 18px;border-radius:50px;
+  background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3);font-weight:600;font-size:.85rem;letter-spacing:1px}
+
+/* stats strip */
+.stats{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:26px 0 8px}
+.stat{background:var(--card);border:1px solid var(--card-border);border-radius:16px;padding:14px 22px;min-width:110px;text-align:center}
+.stat .num{font-family:var(--font-display);font-size:1.7rem;color:var(--gold)}
+.stat .lbl{color:var(--fg-dim);font-size:.72rem;letter-spacing:1.5px;text-transform:uppercase;margin-top:2px}
+
+/* section heading */
+.sec-head{display:flex;align-items:center;gap:14px;margin:40px 0 18px}
+.sec-head h2{font-family:var(--font-display);font-size:1.1rem;letter-spacing:2px;text-transform:uppercase;color:var(--fg)}
+.sec-head .rule{flex:1;height:1px;background:linear-gradient(90deg,var(--card-border),transparent)}
+
+/* game grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:20px}
+.game-card{position:relative;border-radius:22px;overflow:hidden;text-decoration:none;color:inherit;
+  background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border:1px solid var(--card-border);
+  padding:26px;display:flex;flex-direction:column;gap:12px;min-height:240px;isolation:isolate;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.game-card .glow{position:absolute;inset:0;z-index:-1;opacity:.0;transition:opacity .25s;
+  background:radial-gradient(120% 90% at 50% 0%,var(--accent,var(--violet)),transparent 62%)}
+.game-card.live:hover{transform:translateY(-6px);border-color:var(--accent,var(--gold));box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.game-card.live:hover .glow{opacity:.35}
+.game-card.live:active{transform:translateY(-2px)}
+.game-card .emoji{font-size:3rem;filter:drop-shadow(0 0 20px var(--accent,var(--gold)))}
+.game-card h3{font-family:var(--font-display);font-size:1.5rem;line-height:1.1}
+.game-card p{color:var(--fg-dim);font-size:.9rem;line-height:1.45;flex:1}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:.68rem;letter-spacing:.5px;padding:4px 10px;border-radius:50px;background:rgba(255,255,255,.08);color:var(--fg-dim)}
+.card-foot{display:flex;align-items:center;justify-content:space-between;margin-top:4px}
+.status-pill{font-family:var(--font-display);font-size:.72rem;letter-spacing:1px;padding:5px 12px;border-radius:50px}
+.status-pill.on{background:var(--green);color:#042b18}
+.play-cue{font-family:var(--font-display);font-size:.85rem;color:var(--accent,var(--gold));opacity:0;transform:translateX(-6px);transition:opacity .2s,transform .2s}
+.game-card.live:hover .play-cue{opacity:1;transform:translateX(0)}
+
+
+/* placeholder add-slot */
+.game-card.add{align-items:center;justify-content:center;text-align:center;border-style:dashed;color:var(--fg-dim);gap:8px}
+.game-card.add .emoji{font-size:2.2rem;filter:none;opacity:.6}
+.game-card.add h3{font-size:1.1rem;color:var(--fg-dim)}
+
+.file-warn{background:rgba(255,68,85,.12);border:1px solid rgba(255,68,85,.45);border-radius:16px;padding:14px 18px;font-size:.92rem;line-height:1.5;margin:-10px auto 10px;max-width:760px;text-align:center}
+.file-warn[hidden]{display:none}
+footer{text-align:center;color:var(--fg-dim);font-size:.78rem;margin-top:48px;line-height:1.7}
+footer .heart{color:var(--magenta)}
+
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="beams"><div class="beam a"></div><div class="beam b"></div><div class="beam c"></div><div class="beam d"></div></div>
+<canvas id="stars"></canvas>
+
+<div class="wrap">
+  <header>
+    <span class="kicker">Welcome to the show 🎉</span>
+    <h1>GAME SHOWS</h1>
+    <p class="tagline">Your party night control room — pick a show and go live.</p>
+    <div class="party-chip">🎄 CHRISTMAS PARTY · 2026</div>
+
+    <div class="stats">
+      <div class="stat"><div class="num">3</div><div class="lbl">Live Now</div></div>
+      <div class="stat"><div class="num">3</div><div class="lbl">Shows</div></div>
+      <div class="stat"><div class="num" id="stat-songs">–</div><div class="lbl">Songs in Library</div></div>
+    </div>
+  </header>
+
+  <div class="file-warn" id="file-warn" hidden>
+    <b>⚠ Game Shows isn't running.</b> You opened this page by double-clicking the HTML file, so your songs and YouTube links won't play.
+    Double-click <b>Start Game Shows.command</b> in the GameShows folder. It opens <b>http://localhost:8765</b>.
+  </div>
+
+  <div class="sec-head"><h2>🎬 Choose a Show</h2><div class="rule"></div></div>
+
+  <div class="grid" id="grid">
+    <!-- SINGING BEE — LIVE -->
+    <a class="game-card live" href="singing-bee.html" style="--accent:var(--gold)">
+      <div class="glow"></div>
+      <div class="emoji">🎤</div>
+      <h3>The Singing Bee</h3>
+      <p>The real singer performs the stanza… then the music freezes. Players continue the lyrics! Round 1 Easy (1 word), Round 2 Medium (2–3), Round 3 Hard (4–8).</p>
+      <div class="tags"><span class="tag">Real songs</span><span class="tag">Teams</span><span class="tag">3 Rounds</span></div>
+      <div class="card-foot">
+        <span class="status-pill on">● LIVE</span>
+        <span class="play-cue">PLAY ▶</span>
+      </div>
+    </a>
+
+    <!-- GUESS THE TITLE — LIVE -->
+    <a class="game-card live" href="guess-the-title.html" style="--accent:var(--cyan)">
+      <div class="glow"></div>
+      <div class="emoji">💿</div>
+      <h3>Guess the Title</h3>
+      <p>The minus-one plays… buzz in and name the song! Points drop from 300 to 100 the longer you wait. A wrong guess locks your team out.</p>
+      <div class="tags"><span class="tag">Minus One</span><span class="tag">Buzzers</span><span class="tag">Speed</span></div>
+      <div class="card-foot">
+        <span class="status-pill on">● LIVE</span>
+        <span class="play-cue">PLAY ▶</span>
+      </div>
+    </a>
+
+    <!-- PINOY HENYO — LIVE -->
+    <a class="game-card live" href="pinoy-henyo.html" style="--accent:var(--green)" id="card-henyo">
+      <div class="glow"></div>
+      <div class="emoji">🧠</div>
+      <h3>Pinoy Henyo</h3>
+      <p>The word-guessing duel. The Henyo faces away from the screen and asks questions; the partner answers only “Oo, Hindi, Pwede.” Beat the clock!</p>
+      <div class="tags"><span class="tag">Word Guess</span><span class="tag">Pairs</span><span class="tag">Timer</span></div>
+      <div class="card-foot">
+        <span class="status-pill on">● LIVE</span>
+        <span class="play-cue">PLAY ▶</span>
+      </div>
+    </a>
+
+    <!-- ADD-A-SHOW SLOT -->
+    <div class="game-card add" title="More shows can be added here">
+      <div class="emoji">➕</div>
+      <h3>More shows coming</h3>
+      <p style="flex:none">This dashboard grows with the party.</p>
+    </div>
+  </div>
+
+  <footer>
+    Host tip: open a show in fullscreen (⌃⌘F) and turn the sound up.<br>
+    Add songs by dropping them in <b>GameShows/audio/&lt;Category&gt;/</b>, one folder per category (e.g. Love Ballads, OPM). Singing Bee and Guess the Title use them automatically.<br>
+    Made with <span class="heart">♥</span> for the Christmas Party · 2026
+  </footer>
+</div>
+
+<script>
+// starfield
+(function(){
+  const c=document.getElementById("stars"),ctx=c.getContext("2d");let w,h,stars=[];
+  function resize(){w=c.width=innerWidth;h=c.height=innerHeight;}
+  resize();addEventListener("resize",resize);
+  for(let i=0;i<70;i++)stars.push({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.3,tw:Math.random()*Math.PI*2,sp:.6+Math.random()*1.4});
+  (function draw(t){ctx.clearRect(0,0,w,h);for(const s of stars){const a=.25+.55*(0.5+0.5*Math.sin(t/650*s.sp+s.tw));ctx.beginPath();ctx.arc(s.x*w,s.y*h,s.r,0,7);ctx.fillStyle=`rgba(255,240,200,${a})`;ctx.fill();}requestAnimationFrame(draw);})(0);
+})();
+
+// launcher check + library size
+if(location.protocol==="file:"){document.getElementById("file-warn").hidden=false;}
+else{
+  fetch("api/library",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d)return;
+    const n=(d.folders||[]).reduce((a,f)=>a+f.songs.length,0)+(d.loose||[]).length;
+    const el=document.getElementById("stat-songs");el.textContent=n;
+    el.parentElement.title=(d.folders||[]).map(f=>`${f.label||f.folder}: ${f.songs.length}`).join("\n");
+  }).catch(()=>{});
+}
+</script>
+</body>
+</html>
